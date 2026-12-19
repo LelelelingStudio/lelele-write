@@ -23,10 +23,12 @@
 
   /* ---------- 初始化 ---------- */
   async function init() {
+    window.WI18N.init();
     await window.WTheme.load();
     window.WAI.init();
     await refreshBooks();
     bindUI();
+    syncTemplateLabels();
     registerSW();
   }
 
@@ -88,6 +90,15 @@
   async function selectChapter(id) {
     await flushSave();
     state.chapter = await S.getChapter(id);
+    // 启动/切章时回放 cookie→LS 草稿，若比 IDB 新则回填
+    const draft = window.WAutosave.recover();
+    if (draft && draft.chapterId === state.chapter.id) {
+      const idbWords = (state.chapter.content || '').length;
+      if ((draft.content || '').length > idbWords) {
+        state.chapter.title = draft.title;
+        state.chapter.content = draft.content;
+      }
+    }
     renderChapter();
     renderSidePanels();
   }
@@ -111,22 +122,24 @@
   }
 
   function bindUI() {
-    // 自动保存：输入停顿 800ms 防抖；切后台/隐藏时 flush
+    // 三层定时保存：输入即写 autosave 缓冲；cookie 1s / LS 1min / IDB 10min
     $('#editor').addEventListener('input', function () {
       state.dirty = true;
+      pushDraft();
       clearTimeout(state.saveTimer);
       state.saveTimer = setTimeout(flushSave, 800);
     });
     $('#chapter-title').addEventListener('input', function () {
       state.dirty = true;
+      pushDraft();
       clearTimeout(state.saveTimer);
       state.saveTimer = setTimeout(flushSave, 800);
     });
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden) flushSave();
+      if (document.hidden) window.WAutosave.flushAll();
     });
-    window.addEventListener('beforeunload', function (e) {
-      if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+    window.addEventListener('beforeunload', function () {
+      window.WAutosave.flushAll();
     });
 
     // 新建书
@@ -147,10 +160,17 @@
     $('#template-select').onchange = applyTemplate;
     // EPUB 预览
     $('#btn-preview').onclick = openPreview;
+    // 在了了了读打开（MVP：跳转到 read 导入页，用户上传刚导出的 EPUB）
+    $('#btn-open-read').onclick = openInRead;
     // 沉浸模式
     $('#btn-focus').onclick = function () { $('#editor-pane').classList.toggle('fullscreen'); };
     // 主题
     $('#btn-theme').onclick = toggleTheme;
+  }
+
+  function pushDraft() {
+    if (!state.chapter) return;
+    window.WAutosave.set(state.chapter.id, $('#chapter-title').value, $('#editor').value);
   }
 
   async function flushSave() {
@@ -214,6 +234,13 @@
     window.open('epub-preview.html?book=' + encodeURIComponent(state.book.id), '_blank');
   }
 
+  function openInRead() {
+    // read 侧现成入口：reader.html 导入区可上传 DRM-free EPUB；
+    // 跨站无法直传本地文件，MVP 先跳转到导入页，用户把刚导出的 EPUB 拖入。
+    window.open('https://read.leleleling.site/reader.html', '_blank');
+    notify('已打开了了了读：把刚导出的 EPUB 拖入导入区即可');
+  }
+
   async function runScan() {
     if (!state.book) return;
     const report = await window.WCheck.scan(state.book.id);
@@ -233,57 +260,62 @@
     const right = $('#side-right');
     if (!state.book) { right.innerHTML = '<div class="empty">先建一本书稿</div>'; return; }
     window.WPanels.init(state.book, state.chapter);
+    const T = window.WI18N.t;
     right.innerHTML = `
       <div class="card">
-        <div class="row"><h3 style="margin:0">人物卡</h3><span class="spacer"></span>
-          <button class="ghost small" id="btn-add-char">+ 人物</button></div>
+        <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-char" data-i18n="add"></button></div>
         <div id="char-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">设定百科</h3><span class="spacer"></span>
-          <button class="ghost small" id="btn-add-codex">+ 设定</button></div>
+        <div class="row"><h3 style="margin:0" data-i18n="codex"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-codex" data-i18n="add"></button></div>
         <div id="codex-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">年表 / 锚点</h3><span class="spacer"></span>
-          <button class="ghost small" id="btn-add-time">+ 事件</button></div>
+        <div class="row"><h3 style="margin:0" data-i18n="timeline"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-time" data-i18n="add"></button></div>
         <div id="timeline-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">伏笔台账</h3><span class="spacer"></span>
-          <button class="ghost small" id="btn-add-foreshadow">+ 伏笔</button></div>
+        <div class="row"><h3 style="margin:0" data-i18n="foreshadow"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-foreshadow" data-i18n="add"></button></div>
         <div id="foreshadow-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">灵感碎片</h3><span class="spacer"></span>
-          <button class="ghost small" id="btn-add-fragment">+ 碎片</button></div>
+        <div class="row"><h3 style="margin:0" data-i18n="fragments"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-fragment" data-i18n="add"></button></div>
         <div id="fragment-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0">图片库</h3></div>
+        <div class="row"><h3 style="margin:0" data-i18n="images"></h3></div>
         <div id="image-list"></div>
         <div id="image-picker"></div>
       </div>
       <div class="card">
-        <h3>关系图谱</h3>
+        <h3 data-i18n="graph"></h3>
         <div id="graph-list"></div>
       </div>
       <div class="card">
-        <h3>文言素材 <span class="small muted">展示项</span></h3>
+        <h3><span data-i18n="classic"></span> <span class="small muted">demo</span></h3>
         <div id="classic-panel" class="small"></div>
       </div>
       <div class="card">
-        <h3>AI 辅助</h3>
-        <div class="small muted" id="ai-status">${window.WAI.isConnected() ? '小了已接入' : '本地兜底（待接入小了）'}</div>
+        <h3 data-i18n="ai"></h3>
+        <div class="small muted" id="ai-status">${window.WAI.isConnected() ? T('aiOnline') : T('aiOffline')}</div>
         <div class="row">
-          <button class="ghost small" id="btn-ai-expand">人物卡扩写</button>
-          <button class="ghost small" id="btn-ai-dialogue">对话示例</button>
-          <button class="ghost small" id="btn-ai-interview">采访提纲</button>
+          <button class="ghost small" id="btn-ai-expand" data-i18n="expand"></button>
+          <button class="ghost small" id="btn-ai-dialogue" data-i18n="dialogue"></button>
+          <button class="ghost small" id="btn-ai-interview" data-i18n="interview"></button>
         </div>
       </div>
       <div class="card">
-        <h3>一致性比对</h3>
-        <button id="btn-scan2" class="ghost small">扫描全稿</button>
+        <h3 data-i18n="annotation"></h3>
+        <div id="annotation-list"></div>
+      </div>
+      <div class="card">
+        <h3 data-i18n="scan"></h3>
+        <button id="btn-scan2" class="ghost small" data-i18n="scanBtn"></button>
         <div id="scan-result"></div>
       </div>`;
 
@@ -296,12 +328,20 @@
     $('#btn-ai-expand').onclick = aiExpand;
     $('#btn-ai-dialogue').onclick = aiDialogue;
     $('#btn-ai-interview').onclick = aiInterview;
+    $('#btn-annotate').onclick = annotateSelection;
+    $('#lang-select').value = window.WI18N.get();
+    $('#lang-select').onchange = function () {
+      window.WI18N.set(this.value);
+      syncTemplateLabels(); refreshSide(); renderStats();
+    };
 
     refreshSide();
   }
 
   async function refreshSide() {
     if (!state.book) return;
+    const chars = await S.listCharacters(state.book.id);
+    window.WAI.setContext(state.book, state.chapter, chars);
     await window.WPanels.renderCharacters($('#char-list'));
     await window.WPanels.renderCodex($('#codex-list'));
     await window.WPanels.renderTimeline($('#timeline-list'));
@@ -309,6 +349,7 @@
     await window.WPanels.renderFragments($('#fragment-list'));
     await window.WPanels.renderImages($('#image-list'));
     window.WPanels.addImagePicker($('#image-picker'));
+    if (state.chapter) await window.WAnnotations.render($('#annotation-list'), state.chapter.id);
     renderGraph();
     renderClassic();
   }
@@ -316,6 +357,14 @@
   async function renderGraph() {
     const chars = await S.listCharacters(state.book.id);
     window.WGraph.render($('#graph-list'), chars);
+  }
+
+  function syncTemplateLabels() {
+    const sel = $('#template-select');
+    const map = { '': 'template', narrative: 'tpl-narrative', expository: 'tpl-expository', scifi: 'tpl-scifi', memoir: 'tpl-memoir' };
+    Array.from(sel.options).forEach(function (o) {
+      o.textContent = window.WI18N.t(map[o.value] || 'template');
+    });
   }
 
   function renderClassic() {
@@ -351,6 +400,12 @@
     alert(out);
   }
 
+  async function annotateSelection() {
+    if (!state.chapter) { alert('请先选一章'); return; }
+    await window.WAnnotations.addFromSelection(state.chapter.id);
+    refreshSide();
+  }
+
   async function aiInterview() {
     const band = prompt('年龄段（childhood / school / work / family）：', 'childhood');
     const out = await window.WAI.ask({ kind: 'interview', ageBand: band });
@@ -361,9 +416,10 @@
   async function renderStats() {
     if (!state.book) return;
     const st = await ST.bookStats(state.book.id);
-    $('#stat-words').textContent = st.words + ' 字';
-    $('#stat-chapters').textContent = st.chapters + ' 章';
-    $('#stat-min').textContent = '约 ' + st.minutes + ' 分钟';
+    const T = window.WI18N.t;
+    $('#stat-words').textContent = st.words + ' ' + T('chars');
+    $('#stat-chapters').textContent = st.chapters + ' ' + T('chapters');
+    $('#stat-min').textContent = T('minutes').replace('{n}', st.minutes);
   }
 
   /* ---------- PWA ---------- */

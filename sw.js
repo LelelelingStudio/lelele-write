@@ -1,12 +1,13 @@
 /* lelele-write / sw.js  离线缓存（增强项，注册失败静默降级） */
-const CACHE_NAME = 'lelele-write-v2';
+const CACHE_NAME = 'lelele-write-v3';
 
 const PRECACHE_ASSETS = [
   './', './index.html', './404.html', './epub-preview.html', './privacy.html',
   './css/base.css', './css/layout.css',
-  './js/db.js', './js/store.js', './js/theme.js', './js/stats.js',
-  './js/check.js', './js/ai-bridge.js', './js/ui-helpers.js', './js/images.js',
-  './js/panels.js', './js/graph.js', './js/templates.js',
+  './js/db.js', './js/store.js', './js/autosave.js', './js/i18n.js',
+  './js/theme.js', './js/stats.js', './js/check.js', './js/ai-bridge.js',
+  './js/ui-helpers.js', './js/images.js', './js/panels.js', './js/graph.js',
+  './js/templates.js', './js/annotations.js',
   './js/export.js', './js/import.js', './js/app.js',
   './assets/vendor/jszip.min.js',
   './manifest.webmanifest'
@@ -31,7 +32,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin) return; // 外部 SDK（小了）直通，不缓存
 
   if (e.request.mode === 'navigate') {
     e.respondWith(

@@ -12,9 +12,25 @@
   let connected = false;
 
   function init() {
-    // 检测宿主是否注入了小了 SDK（window.Xiaole 或全局挂载）
-    if (window.Xiaole && typeof window.Xiaole.ask === 'function') connected = true;
+    // 小了 SDK 由 index.html 以 data-preset=write 加载；检测全局挂载
+    if (window.Xiaole && (typeof window.Xiaole.ask === 'function' || typeof window.Xiaole.askWith === 'function')) {
+      connected = true;
+    }
     return connected;
+  }
+
+  /* 按 ai 回执：宿主设 window.__XIAOLE_CONTEXT__（≤900 字符）注入当前上下文 */
+  function setContext(book, chapter, characters) {
+    const parts = [];
+    if (book) parts.push('书稿：' + (book.title || ''));
+    if (chapter) parts.push('当前章：' + (chapter.title || ''));
+    if (chapter && chapter.content) parts.push('正文摘要：' + chapter.content.slice(0, 400));
+    if (characters && characters.length) {
+      parts.push('人物：' + characters.map(function (c) { return c.name; }).join('、'));
+    }
+    let ctx = parts.join('\n');
+    if (ctx.length > 900) ctx = ctx.slice(0, 900);
+    window.__XIAOLE_CONTEXT__ = ctx;
   }
 
   /* 本地兜底：人物卡扩写 */
@@ -64,5 +80,5 @@
     return '（AI 辅助待接入）可先在本地记录草稿。';
   }
 
-  window.WAI = { init, ask, isConnected: function () { return connected; } };
+  window.WAI = { init, ask, setContext, isConnected: function () { return connected; } };
 })();

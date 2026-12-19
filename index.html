@@ -13,24 +13,28 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <span class="brand">✍️ 了了了写</span>
-      <span class="muted small">本地优先 · 零后端 · 数据只存本机</span>
+      <span class="brand" data-i18n="brand">✍️ 了了了写</span>
+      <span class="muted small" data-i18n="localNote">本地优先 · 零后端 · 数据只存本机</span>
       <span class="spacer"></span>
       <div class="stat-bar">
         <span id="stat-words">0 字</span>
         <span id="stat-chapters">0 章</span>
         <span id="stat-min">约 0 分钟</span>
       </div>
+      <select id="lang-select" class="ghost" style="width:auto" title="语言">
+        <option value="zh">中文</option>
+        <option value="en">EN</option>
+      </select>
       <button id="btn-focus" class="ghost" title="沉浸写作">⛶</button>
       <button id="btn-theme" class="ghost" title="切换主题">🌓</button>
     </header>
 
     <aside class="side">
       <div class="row">
-        <button id="btn-new-book" class="primary">+ 新书稿</button>
-        <button id="btn-add-chapter" class="ghost">+ 章节</button>
+        <button id="btn-new-book" class="primary" data-i18n="newBook"></button>
+        <button id="btn-add-chapter" class="ghost" data-i18n="addChapter"></button>
       </div>
-      <div class="section-title">目录</div>
+      <div class="section-title" data-i18n="tree"></div>
       <div id="book-tree"></div>
     </aside>
 
@@ -38,8 +42,9 @@
       <input id="chapter-title" class="editor-title" placeholder="章节标题" />
       <textarea id="editor" placeholder="从这里开始写……"></textarea>
       <div class="row">
-        <button id="btn-snapshot" class="ghost">📸 存快照</button>
-        <select id="template-select" class="ghost" style="width:auto">
+        <button id="btn-snapshot" class="ghost" data-i18n="snapshot"></button>
+        <button id="btn-annotate" class="ghost" data-i18n="annotate"></button>
+        <select id="template-select" class="ghost" style="width:auto" data-i18n="template">
           <option value="">文体模板…</option>
           <option value="narrative">记叙文</option>
           <option value="expository">说明文</option>
@@ -47,7 +52,7 @@
           <option value="memoir">自传/经历</option>
         </select>
         <span class="spacer"></span>
-        <label class="small muted">导入备份</label>
+        <label class="small muted" data-i18n="import"></label>
         <input type="file" id="file-import" accept="application/json" style="width:auto" />
       </div>
     </main>
@@ -59,18 +64,22 @@
   <div class="card" style="position:fixed;right:16px;bottom:16px;min-width:180px">
     <h3>导出 / 对接</h3>
     <div class="row" style="flex-wrap:wrap">
-      <button id="btn-export-epub" class="primary">EPUB</button>
-      <button id="btn-preview" class="ghost">预览</button>
-      <button id="btn-export-txt">TXT</button>
-      <button id="btn-export-md">Markdown</button>
-      <button id="btn-export-json">JSON 备份</button>
+      <button id="btn-export-epub" class="primary" data-i18n="epub"></button>
+      <button id="btn-preview" class="ghost" data-i18n="preview"></button>
+      <button id="btn-open-read" class="ghost" data-i18n="openRead"></button>
+      <button id="btn-export-txt" data-i18n="txt"></button>
+      <button id="btn-export-md" data-i18n="markdown"></button>
+      <button id="btn-export-json" data-i18n="json"></button>
     </div>
     <div class="small muted" style="margin-top:8px">「在了了了读打开」待 read 侧协议接通，暂先导出 EPUB。</div>
   </div>
 
   <script src="assets/vendor/jszip.min.js"></script>
+  <script src="https://xiaole.leleleling.site/sdk/xiaole.js" data-preset="write" defer></script>
   <script src="js/db.js"></script>
   <script src="js/store.js"></script>
+  <script src="js/autosave.js"></script>
+  <script src="js/i18n.js"></script>
   <script src="js/theme.js"></script>
   <script src="js/stats.js"></script>
   <script src="js/check.js"></script>
@@ -80,6 +89,7 @@
   <script src="js/panels.js"></script>
   <script src="js/graph.js"></script>
   <script src="js/templates.js"></script>
+  <script src="js/annotations.js"></script>
   <script src="js/export.js"></script>
   <script src="js/import.js"></script>
   <script src="js/app.js"></script>
