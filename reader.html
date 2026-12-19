@@ -31,6 +31,8 @@
     .reader-paper img { max-width: 100%; border-radius: 8px; }
     .reader-bar { display: flex; align-items: center; gap: 10px; max-width: 720px; margin: 0 auto 16px; }
     .reader-bar .spacer { flex: 1; }
+    .reader-modes { display: flex; gap: 6px; }
+    .reader-modes button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
     .reader-nav { display: flex; justify-content: space-between; max-width: 720px; margin: 28px auto 0; gap: 12px; }
     .reader-nav button { flex: 1; }
     .reader-empty { max-width: 720px; margin: 60px auto; }
@@ -56,6 +58,10 @@
       <div class="reader-bar">
         <a href="index.html" id="back-link">← <span data-i18n="backToWrite"></span></a>
         <span class="spacer"></span>
+        <div class="reader-modes" role="group" aria-label="reading mode">
+          <button id="btn-mode-flip" class="ghost small" data-i18n="modeFlip"></button>
+          <button id="btn-mode-scroll" class="ghost small" data-i18n="modeScroll"></button>
+        </div>
         <button id="btn-font-minus" class="ghost small" aria-label="font smaller">A−</button>
         <button id="btn-font-plus" class="ghost small" aria-label="font larger">A+</button>
         <button id="btn-theme" class="ghost small" aria-label="theme">🌓</button>
@@ -79,6 +85,7 @@
 
     let book = null, chapters = [], imgUrls = [], cur = 0;
     let pageFlip = null;
+    let mode = localStorage.getItem('llw-reader-mode') === 'scroll' ? 'scroll' : 'flip';
     let font = Number(localStorage.getItem('llw-reader-font')) || 18;
     let dark = localStorage.getItem('llw-reader-theme') === 'dark';
 
@@ -126,7 +133,11 @@
       chapters.forEach(function (c, i) {
         const b = document.createElement('button');
         b.className = 'reader-ch'; b.textContent = c.title || (PT('chapter') + ' ' + (i + 1));
-        b.onclick = function () { cur = i; renderChapter(); };
+        b.onclick = function () {
+          cur = i;
+          if (mode === 'flip' && pageFlip) pageFlip.turnToPage(i);
+          else renderChapter();
+        };
         list.appendChild(b);
       });
     }
@@ -147,8 +158,7 @@
       imgUrls = images.map(function (img) {
         return { id: img.id, name: img.name, url: img.blob ? URL.createObjectURL(img.blob) : null };
       });
-      renderList(); renderChapter();
-      buildFlipbook();
+      renderList(); applyMode();
       window.addEventListener('pagehide', function () {
         imgUrls.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); });
         if (pageFlip) { try { pageFlip.destroy(); } catch (e) {} }
@@ -173,6 +183,7 @@
     function buildFlipbook() {
       const host = $('flipbook');
       if (!host || typeof St === 'undefined' || !St.PageFlip || !chapters.length) return;
+      host.style.display = '';
       try {
         const pages = chapters.map(function (c) {
           const div = document.createElement('div');
@@ -203,18 +214,40 @@
       }
     }
 
+    function canFlip() {
+      return !!(typeof St !== 'undefined' && St.PageFlip && chapters.length);
+    }
+    function applyMode() {
+      const paper = $('reader-paper'), host = $('flipbook');
+      const flipBtn = $('btn-mode-flip'), scrollBtn = $('btn-mode-scroll');
+      if (mode === 'flip' && !canFlip()) mode = 'scroll';
+      if (mode === 'flip' && !pageFlip) buildFlipbook();
+      if (mode === 'flip' && !pageFlip) mode = 'scroll'; // 翻页构建失败，回退滑动
+      if (mode === 'flip') {
+        paper.hidden = true; host.hidden = false;
+      } else {
+        paper.hidden = false; host.hidden = true; renderChapter();
+      }
+      flipBtn.classList.toggle('on', mode === 'flip');
+      scrollBtn.classList.toggle('on', mode === 'scroll');
+      localStorage.setItem('llw-reader-mode', mode);
+    }
+    function setMode(m) { mode = m; applyMode(); }
+
     $('btn-prev').onclick = function () {
       if (cur > 0) {
-        if (pageFlip) { pageFlip.turnToPage(cur - 1); }
+        if (mode === 'flip' && pageFlip) { pageFlip.turnToPage(cur - 1); }
         else { cur--; renderChapter(); }
       }
     };
     $('btn-next').onclick = function () {
       if (cur < chapters.length - 1) {
-        if (pageFlip) { pageFlip.turnToPage(cur + 1); }
+        if (mode === 'flip' && pageFlip) { pageFlip.turnToPage(cur + 1); }
         else { cur++; renderChapter(); }
       }
     };
+    $('btn-mode-flip').onclick = function () { setMode('flip'); };
+    $('btn-mode-scroll').onclick = function () { setMode('scroll'); };
     $('btn-font-minus').onclick = function () { font = Math.max(14, font - 1); applyFont(); };
     $('btn-font-plus').onclick = function () { font = Math.min(26, font + 1); applyFont(); };
     $('btn-theme').onclick = function () { dark = !dark; applyTheme(); };
