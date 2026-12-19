@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EPUB 预览 · 了了了写</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <style>
+    .book { max-width: 720px; margin: 30px auto; background: var(--bg-panel); padding: 34px 40px; border-radius: 14px; box-shadow: var(--shadow); }
+    .book h1 { font-size: 24px; }
+    .chapter { margin-bottom: 26px; }
+    .chapter h2 { font-size: 19px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+    .chapter p { line-height: 1.9; }
+    .toolbar { max-width: 720px; margin: 16px auto; display: flex; gap: 10px; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a href="index.html">← 返回写作台</a>
+    <span class="spacer"></span>
+    <button id="btn-back" class="ghost">关闭预览</button>
+  </div>
+  <div class="book" id="preview-book">
+    <div class="empty">在写作台选择书稿后打开 EPUB 预览。</div>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    // 预览从 URL ?book=<id> 读取；无 id 时取第一本书
+    (async function () {
+      const params = new URLSearchParams(location.search);
+      let bookId = params.get('book');
+      if (!bookId) {
+        const books = await WStore.listBooks();
+        if (!books.length) return;
+        bookId = books[0].id;
+      }
+      const book = await WStore.getBook(bookId);
+      const chapters = await WStore.listChapters(bookId);
+      const root = document.getElementById('preview-book');
+      root.innerHTML = '<h1>' + (book.title || '') + '</h1>' +
+        (book.author ? '<p class="muted">' + book.author + '</p>' : '');
+      chapters.forEach(function (c) {
+        const sec = document.createElement('div');
+        sec.className = 'chapter';
+        const h2 = document.createElement('h2'); h2.textContent = c.title;
+        const p = document.createElement('p');
+        p.innerHTML = (c.content || '').replace(/\n/g, '<br/>');
+        sec.appendChild(h2); sec.appendChild(p);
+        root.appendChild(sec);
+      });
+      document.getElementById('btn-back').onclick = function () { location.href = 'index.html'; };
+    })();
+  </script>
+</body>
+</html>

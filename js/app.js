@@ -143,6 +143,10 @@
     $('#file-import').onchange = importFile;
     // 一致性比对
     $('#btn-scan').onclick = runScan;
+    // 文体模板
+    $('#template-select').onchange = applyTemplate;
+    // EPUB 预览
+    $('#btn-preview').onclick = openPreview;
     // 沉浸模式
     $('#btn-focus').onclick = function () { $('#editor-pane').classList.toggle('fullscreen'); };
     // 主题
@@ -194,6 +198,22 @@
     e.target.value = '';
   }
 
+  function applyTemplate() {
+    const kind = $('#template-select').value;
+    if (!kind || !state.chapter) return;
+    const skeleton = window.WTemplates.applyTemplate(kind);
+    const editor = $('#editor');
+    editor.value = skeleton + editor.value;
+    editor.dispatchEvent(new Event('input'));
+    notify('已插入文体骨架');
+    $('#template-select').value = '';
+  }
+
+  function openPreview() {
+    if (!state.book) return;
+    window.open('epub-preview.html?book=' + encodeURIComponent(state.book.id), '_blank');
+  }
+
   async function runScan() {
     if (!state.book) return;
     const report = await window.WCheck.scan(state.book.id);
@@ -208,56 +228,112 @@
     window.WTheme.set('theme', cur === 'light' ? 'dark' : 'light');
   }
 
-  /* ---------- 右栏：辅助面板（占位骨架，二期填充细节） ---------- */
+  /* ---------- 右栏：辅助面板（可编辑） ---------- */
   function renderSidePanels() {
     const right = $('#side-right');
+    if (!state.book) { right.innerHTML = '<div class="empty">先建一本书稿</div>'; return; }
+    window.WPanels.init(state.book, state.chapter);
     right.innerHTML = `
       <div class="card">
-        <h3>人物卡</h3>
-        <div id="char-list" class="small"></div>
-        <button class="ghost small" id="btn-add-char">+ 人物</button>
+        <div class="row"><h3 style="margin:0">人物卡</h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-char">+ 人物</button></div>
+        <div id="char-list"></div>
       </div>
       <div class="card">
-        <h3>设定百科</h3>
-        <div id="codex-list" class="small muted">地点 / 势力 / 物品 / 规则</div>
+        <div class="row"><h3 style="margin:0">设定百科</h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-codex">+ 设定</button></div>
+        <div id="codex-list"></div>
       </div>
       <div class="card">
-        <h3>年表 / 锚点</h3>
-        <div id="timeline-list" class="small muted">事件按年份排列</div>
+        <div class="row"><h3 style="margin:0">年表 / 锚点</h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-time">+ 事件</button></div>
+        <div id="timeline-list"></div>
       </div>
       <div class="card">
-        <h3>伏笔台账</h3>
-        <div id="foreshadow-list" class="small muted">埋设与回收状态</div>
+        <div class="row"><h3 style="margin:0">伏笔台账</h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-foreshadow">+ 伏笔</button></div>
+        <div id="foreshadow-list"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 style="margin:0">灵感碎片</h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-add-fragment">+ 碎片</button></div>
+        <div id="fragment-list"></div>
+      </div>
+      <div class="card">
+        <div class="row"><h3 style="margin:0">图片库</h3></div>
+        <div id="image-list"></div>
+        <div id="image-picker"></div>
+      </div>
+      <div class="card">
+        <h3>关系图谱</h3>
+        <div id="graph-list"></div>
+      </div>
+      <div class="card">
+        <h3>文言素材 <span class="small muted">展示项</span></h3>
+        <div id="classic-panel" class="small"></div>
       </div>
       <div class="card">
         <h3>AI 辅助</h3>
         <div class="small muted" id="ai-status">${window.WAI.isConnected() ? '小了已接入' : '本地兜底（待接入小了）'}</div>
-        <button class="ghost small" id="btn-ai-expand">人物卡扩写</button>
+        <div class="row">
+          <button class="ghost small" id="btn-ai-expand">人物卡扩写</button>
+          <button class="ghost small" id="btn-ai-dialogue">对话示例</button>
+          <button class="ghost small" id="btn-ai-interview">采访提纲</button>
+        </div>
       </div>
       <div class="card">
         <h3>一致性比对</h3>
         <button id="btn-scan2" class="ghost small">扫描全稿</button>
         <div id="scan-result"></div>
       </div>`;
-    $('#btn-add-char').onclick = addCharacter;
+
+    $('#btn-add-char').onclick = function () { window.WPanels.editCharacter(null); };
+    $('#btn-add-codex').onclick = function () { window.WPanels.editCodex(null); };
+    $('#btn-add-time').onclick = function () { window.WPanels.editTimeline(null); };
+    $('#btn-add-foreshadow').onclick = function () { window.WPanels.editForeshadow(null); };
+    $('#btn-add-fragment').onclick = addFragment;
     $('#btn-scan2').onclick = runScan;
     $('#btn-ai-expand').onclick = aiExpand;
-    renderCharList();
+    $('#btn-ai-dialogue').onclick = aiDialogue;
+    $('#btn-ai-interview').onclick = aiInterview;
+
+    refreshSide();
   }
 
-  async function renderCharList() {
+  async function refreshSide() {
     if (!state.book) return;
-    const chars = await S.listCharacters(state.book.id);
-    $('#char-list').innerHTML = chars.length
-      ? chars.map(function (c) { return '<div>· ' + (c.name || '未命名') + '</div>'; }).join('')
-      : '<span class="muted">暂无人物</span>';
+    await window.WPanels.renderCharacters($('#char-list'));
+    await window.WPanels.renderCodex($('#codex-list'));
+    await window.WPanels.renderTimeline($('#timeline-list'));
+    await window.WPanels.renderForeshadows($('#foreshadow-list'));
+    await window.WPanels.renderFragments($('#fragment-list'));
+    await window.WPanels.renderImages($('#image-list'));
+    window.WPanels.addImagePicker($('#image-picker'));
+    renderGraph();
+    renderClassic();
   }
 
-  async function addCharacter() {
-    const name = prompt('人物姓名：');
-    if (!name) return;
-    await S.createCharacter(state.book.id, { name: name });
-    renderCharList();
+  async function renderGraph() {
+    const chars = await S.listCharacters(state.book.id);
+    window.WGraph.render($('#graph-list'), chars);
+  }
+
+  function renderClassic() {
+    const panel = $('#classic-panel');
+    const c = window.WTemplates.CLASSIC;
+    const groups = [
+      ['虚词', c.particles], ['句式', c.phrases], ['敬称', c.honorifics]
+    ];
+    panel.innerHTML = groups.map(function (g) {
+      return '<div><b>' + g[0] + '</b>：' + g[1].join('、') + '</div>';
+    }).join('');
+  }
+
+  async function addFragment() {
+    const text = prompt('灵感碎片：');
+    if (!text) return;
+    await S.createFragment(state.book.id, { text: text });
+    refreshSide();
   }
 
   async function aiExpand() {
@@ -266,6 +342,19 @@
     const seed = chars[0] || { name: '主角' };
     const out = await window.WAI.ask({ kind: 'expand-character', seed: seed });
     alert(out);
+  }
+
+  async function aiDialogue() {
+    if (!state.book) return;
+    const chars = await S.listCharacters(state.book.id);
+    const out = await window.WAI.ask({ kind: 'dialogue', character: chars[0], scene: state.chapter ? state.chapter.title : '' });
+    alert(out);
+  }
+
+  async function aiInterview() {
+    const band = prompt('年龄段（childhood / school / work / family）：', 'childhood');
+    const out = await window.WAI.ask({ kind: 'interview', ageBand: band });
+    alert((Array.isArray(out) ? out.join('\n') : out));
   }
 
   /* ---------- 统计 ---------- */
@@ -291,6 +380,8 @@
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2200);
   }
+
+  window.WApp = { refreshSide: refreshSide, notify: toast };
 
   document.addEventListener('DOMContentLoaded', init);
 })();
