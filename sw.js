@@ -1,5 +1,5 @@
 /* lelele-write / sw.js  离线缓存（增强项，注册失败静默降级） */
-const CACHE_NAME = 'lelele-write-v18';
+const CACHE_NAME = 'lelele-write-v19';
 
 const PRECACHE_ASSETS = [
   './', './index.html', './404.html', './epub-preview.html', './reader.html', './privacy.html',
@@ -10,7 +10,7 @@ const PRECACHE_ASSETS = [
   './js/templates.js', './js/bookshelf.js', './js/history.js', './js/annotations.js',
   './js/export.js', './js/import.js', './js/app.js',
   './assets/vendor/jszip.min.js', './assets/vendor/page-flip.browser.js',
-  './manifest.webmanifest', './assets/icon.svg'
+  './manifest.webmanifest', './assets/icon.svg', './assets/icon-192.png', './assets/icon-512.png'
 ];
 
 self.addEventListener('install', function (e) {

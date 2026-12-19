@@ -319,6 +319,8 @@
     click('#btn-focus', function () { $('#editor-pane').classList.toggle('fullscreen'); });
     // 主题
     click('#btn-theme', toggleTheme);
+    // 安装到桌面（PWA）
+    click('#btn-install', installApp);
   }
 
   function pushDraft() {
@@ -902,11 +904,33 @@ async function runScan() {
   }
 
   /* ---------- PWA ---------- */
+  let installPrompt = null;
   function registerSW() {
     if ('serviceWorker' in navigator) {
       // 相对路径注册：GitHub Pages 子路径（lelelelingstudio.github.io/lelele-write/）与自定义域名都生效
       navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { /* 静默降级 */ });
     }
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      installPrompt = e;
+      const btn = $('#btn-install');
+      if (btn) btn.hidden = false;
+    });
+    window.addEventListener('appinstalled', function () {
+      installPrompt = null;
+      const btn = $('#btn-install');
+      if (btn) btn.hidden = true;
+    });
+  }
+
+  function installApp() {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    installPrompt.userChoice.then(function () {
+      installPrompt = null;
+      const btn = $('#btn-install');
+      if (btn) btn.hidden = true;
+    }).catch(function () { /* 忽略 */ });
   }
 
   function showTextDialog(title, text) {

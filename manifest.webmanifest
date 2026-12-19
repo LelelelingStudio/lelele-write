@@ -2,12 +2,18 @@
   "name": "了了了写 lelele-write",
   "short_name": "了了了写",
   "description": "本地优先的纯前端写作工具：书稿、人物卡、设定、年表，导出 EPUB。",
+  "id": "./index.html",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#f5f7fb",
   "theme_color": "#4f6ef7",
   "lang": "zh-CN",
+  "categories": ["books", "productivity", "education"],
   "icons": [
-    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
   ]
 }

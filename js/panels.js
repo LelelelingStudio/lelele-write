@@ -17,6 +17,7 @@
   async function renderCharacters(mount) {
     mount.innerHTML = '';
     const chars = await S.listCharacters(state.book.id);
+    const chapters = await S.listChapters(state.book.id);
     chars.forEach(function (c) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'row' }, [
@@ -37,6 +38,14 @@
           return (t ? t.name : '?') + (r.label ? '（' + r.label + '）' : '');
         }).join('、');
         card.appendChild(UI.el('div', { class: 'small muted', text: T('relLabel') + '：' + names }));
+      }
+      const refs = c.chapterRefs || [];
+      if (refs.length) {
+        const refNames = refs.map(function (id) {
+          const ch = chapters.find(function (x) { return x.id === id; });
+          return ch ? (ch.title || T('untitled')) : '?';
+        }).join('、');
+        card.appendChild(UI.el('div', { class: 'small muted', text: T('refChapter') + '：' + refNames }));
       }
       mount.appendChild(card);
     });
@@ -67,6 +76,17 @@
     addRel.onclick = function () { relList.appendChild(relRow(others, null)); };
     relBox.appendChild(relList); relBox.appendChild(addRel);
     wrap.appendChild(relBox);
+
+    // 关联章节子列表：选章节，存章节 id 数组
+    const chapters = await S.listChapters(state.book.id);
+    const refBox = UI.el('div', { class: 'ui-field' });
+    refBox.appendChild(UI.el('label', { text: T('refChapter') }));
+    const refList = UI.el('div', { class: 'ref-list' });
+    (f.chapterRefs || []).forEach(function (refId) { refList.appendChild(refRow(chapters, refId)); });
+    const addRef = UI.el('button', { class: 'ghost small', text: '+ ' + T('refChapter') });
+    addRef.onclick = function () { refList.appendChild(refRow(chapters, null)); };
+    refBox.appendChild(refList); refBox.appendChild(addRef);
+    wrap.appendChild(refBox);
     return wrap;
   }
 
@@ -97,6 +117,30 @@
     return rels;
   }
 
+  function refRow(chapters, refId) {
+    const row = UI.el('div', { class: 'row', style: 'margin-bottom:6px;gap:6px;flex-wrap:wrap' });
+    const sel = UI.el('select');
+    sel.appendChild(UI.el('option', { value: '', text: T('unspecified') }));
+    chapters.forEach(function (ch) {
+      const opt = UI.el('option', { value: ch.id, text: ch.title || T('untitled') });
+      if (refId === ch.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const del = UI.el('button', { class: 'danger small', text: T('delete') });
+    del.onclick = function () { row.remove(); };
+    row.appendChild(sel); row.appendChild(del);
+    return row;
+  }
+
+  function readRefs(wrap) {
+    const refs = [];
+    wrap.querySelectorAll('.ref-list .row').forEach(function (row) {
+      const sel = row.querySelector('select');
+      if (sel && sel.value) refs.push(sel.value);
+    });
+    return refs;
+  }
+
   function readCharacterForm(wrap) {
     const inputs = wrap.querySelectorAll('input,textarea');
     return {
@@ -107,7 +151,8 @@
       personality: inputs[4].value.trim(),
       catchphrase: inputs[5].value.trim(),
       bio: inputs[6].value.trim(),
-      relations: readRelations(wrap)
+      relations: readRelations(wrap),
+      chapterRefs: readRefs(wrap)
     };
   }
 
@@ -138,6 +183,10 @@
   async function renderCodex(mount) {
     mount.innerHTML = '';
     const rows = await S.listCodex(state.book.id);
+    const allChars = await S.listCharacters(state.book.id);
+    const nameMap = {};
+    allChars.forEach(function (c) { nameMap[c.id] = c.name || T('untitled'); });
+    rows.forEach(function (r) { nameMap[r.id] = r.name || T('untitled'); });
     const typeLabel = { place: T('cxPlace'), faction: T('cxFaction'), item: T('cxItem'), worldrule: T('cxRule') };
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
@@ -145,18 +194,31 @@
         UI.el('strong', { text: r.name }),
         UI.el('span', { class: 'small muted', text: typeLabel[r.type] || r.type }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editCodex(r); } }),
+        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editCodex(r).catch(function (e) { UI.toast((T('saveFailed') || '保存失败：') + (e.message || e)); }); } }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
           if (UI.confirm(T('delCodex').replace('{n}', r.name))) { await S.deleteCodex(r.id); refresh(); }
         } })
       ]));
+      const links = r.links || [];
+      if (links.length) {
+        const names = links.map(function (l) {
+          return (nameMap[l.targetId] || '?') + (l.label ? '（' + l.label + '）' : '');
+        }).join('、');
+        card.appendChild(UI.el('div', { class: 'small muted', text: T('relLink') + '：' + names }));
+      }
       mount.appendChild(card);
     });
     if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyCodex') }));
   }
 
-  function editCodex(seed) {
+  async function editCodex(seed) {
     const f = seed || {};
+    const allChars = await S.listCharacters(state.book.id);
+    const allCodex = (await S.listCodex(state.book.id)).filter(function (x) { return x.id !== f.id; });
+    const targets = [].concat(
+      allChars.map(function (c) { return { id: c.id, label: T('relLabel') + '·' + (c.name || T('untitled')) }; }),
+      allCodex.map(function (r) { return { id: r.id, label: T('cxName') + '·' + (r.name || T('untitled')) }; })
+    );
     const wrap = UI.el('div');
     const typeSel = UI.el('select');
     [['place', T('cxPlace')], ['faction', T('cxFaction')], ['item', T('cxItem')], ['worldrule', T('cxRule')]].forEach(function (o) {
@@ -165,20 +227,57 @@
       typeSel.appendChild(opt);
     });
     wrap.appendChild(UI.field(T('fType'), typeSel));
-    wrap.appendChild(UI.field(T('fName'), UI.input('text', f.name, T('fName'))));
+    wrap.appendChild(UI.field(T('cxName'), UI.input('text', f.name, T('cxName'))));
     wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), '')));
     wrap.appendChild(UI.field(T('fContent'), UI.textarea(f.content, T('fContentPh'))));
+    // 关联条目子列表：选人物或设定 + 关系描述
+    const linkBox = UI.el('div', { class: 'ui-field' });
+    linkBox.appendChild(UI.el('label', { text: T('relLink') }));
+    const linkList = UI.el('div', { class: 'link-list' });
+    (f.links || []).forEach(function (lk) { linkList.appendChild(linkRow(targets, lk)); });
+    const addLink = UI.el('button', { class: 'ghost small', text: '+ ' + T('relLink') });
+    addLink.onclick = function () { linkList.appendChild(linkRow(targets, null)); };
+    linkBox.appendChild(linkList); linkBox.appendChild(addLink);
+    wrap.appendChild(linkBox);
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const dialog = openDialog(T('dialogCodex'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
       const data = {
         type: typeSel.value, name: wrap.querySelectorAll('input')[0].value.trim(),
         aliases: wrap.querySelectorAll('input')[1].value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean),
-        content: wrap.querySelectorAll('textarea')[0].value.trim()
+        content: wrap.querySelectorAll('textarea')[0].value.trim(),
+        links: readLinks(wrap)
       };
       if (f.id) await S.updateCodex(f.id, data); else await S.createCodex(state.book.id, data);
       dialog.close(); refresh();
     };
+  }
+
+  function linkRow(targets, link) {
+    const row = UI.el('div', { class: 'row', style: 'margin-bottom:6px;gap:6px;flex-wrap:wrap' });
+    const sel = UI.el('select');
+    sel.appendChild(UI.el('option', { value: '', text: T('unspecified') }));
+    targets.forEach(function (t) {
+      const opt = UI.el('option', { value: t.id, text: t.label });
+      if (link && link.targetId === t.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const desc = UI.input('text', link ? link.label || '' : '', T('relDescPh'));
+    desc.style.flex = '1 1 90px';
+    const del = UI.el('button', { class: 'danger small', text: T('delete') });
+    del.onclick = function () { row.remove(); };
+    row.appendChild(sel); row.appendChild(desc); row.appendChild(del);
+    return row;
+  }
+
+  function readLinks(wrap) {
+    const links = [];
+    wrap.querySelectorAll('.link-list .row').forEach(function (row) {
+      const sel = row.querySelector('select');
+      const desc = row.querySelector('input');
+      if (sel && sel.value) links.push({ targetId: sel.value, label: desc ? desc.value.trim() : '' });
+    });
+    return links;
   }
 
   /* ---------- 年表 / 锚点 ---------- */
