@@ -44,7 +44,8 @@
     for (const c of data.chapters) {
       const oldId = c.id;
       const row = await window.WStore.createChapter(bookId, Object.assign({}, c, {
-        id: undefined, bookId: bookId, snapshots: []
+        id: undefined, bookId: bookId,
+        snapshots: Array.isArray(c.snapshots) ? c.snapshots : []
       }));
       idMap[oldId] = row.id;
     }

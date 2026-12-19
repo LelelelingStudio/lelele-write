@@ -125,6 +125,8 @@
 /* ---- 侧栏折叠态 ---- */
 .side.collapsed { width: 40px; min-width: 40px; max-width: 40px; overflow: hidden; padding: 10px 6px; }
 .side.collapsed > * { display: none; }
+.side.right > .side-toggle-bar { align-self: flex-end; }
+.side.collapsed > .side-toggle-bar { display: inline-flex; }
 .side.collapsed .side-toggle { display: inline-flex; }
 .app:has(#side-left.collapsed) { grid-template-columns: 40px minmax(0, 1fr) 324px; }
 .app:has(#side-right.collapsed) { grid-template-columns: 292px minmax(0, 1fr) 40px; }

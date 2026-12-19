@@ -674,7 +674,7 @@ async function runScan() {
   /* ---------- 右栏：辅助面板（可编辑） ---------- */
   function renderSidePanels() {
     const right = $('#side-right');
-    const toggleRight = '<div class="row" style="justify-content:flex-end"><button id="btn-toggle-right" class="ghost side-toggle" data-i18n-title="collapseRight" aria-label="collapse">☰</button></div>';
+    const toggleRight = '<button id="btn-toggle-right" class="ghost side-toggle side-toggle-bar" data-i18n-title="collapseRight" aria-label="collapse">☰</button>';
     if (!state.book) { right.innerHTML = toggleRight + '<div class="empty"><div>' + window.WI18N.t('firstBook') + '</div><div class="small muted" style="margin-top:8px;line-height:1.7">' + window.WI18N.t('firstBookHint') + '</div></div>'; return; }
     window.WPanels.init(state.book, state.chapter);
     const T = window.WI18N.t;
