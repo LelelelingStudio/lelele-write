@@ -11,6 +11,8 @@
 
   async function render(mount, books, opts) {
     opts = opts || {};
+    (mount._urls || []).forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+    mount._urls = [];
     mount.innerHTML = '';
     const q = (opts.query || '').trim().toLowerCase();
     // 预取章节标题，便于按章节名搜索
@@ -55,7 +57,9 @@
       const coverWrap = WUI.el('div', { class: 'book-cover', 'data-shape': b.shape || 'rect', style: 'aspect-ratio:' + ratio });
       let coverImg = null;
       if (b.coverImage && b.coverImage.blob) {
-        coverImg = WUI.el('img', { src: URL.createObjectURL(b.coverImage.blob), alt: b.title || '', style: 'width:100%;height:100%;object-fit:cover;display:block' });
+        const url = URL.createObjectURL(b.coverImage.blob);
+        mount._urls.push(url);
+        coverImg = WUI.el('img', { src: url, alt: b.title || '', style: 'width:100%;height:100%;object-fit:cover;display:block' });
         coverWrap.appendChild(coverImg);
       } else {
         coverWrap.style.background = 'linear-gradient(135deg,' + (b.coverColor || 'var(--accent)') + ',#6366f1)';
@@ -64,12 +68,14 @@
       const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || T('untitled') });
       const meta = WUI.el('div', { class: 'small muted', text: genreLabel(b.genre) + ' · ' + statusLabel(b.status) });
       const words = WUI.el('div', { class: 'small muted', text: ((b.meta && b.meta.words) || 0) + ' ' + T('chars') });
-      const actions = WUI.el('div', { class: 'row', style: 'margin-top:8px;gap:6px' });
-      const rename = WUI.el('button', { class: 'ghost small', text: T('rename') });
+      const actions = WUI.el('div', { class: 'row', style: 'margin-top:8px;gap:6px;flex-wrap:wrap' });
+      const preview = WUI.el('button', { class: 'primary small', text: T('preview') });
+      const rename = WUI.el('button', { class: 'ghost small', text: T('edit') });
       const del = WUI.el('button', { class: 'danger small', text: T('delete') });
       const cycle = WUI.el('button', { class: 'ghost small', text: statusLabel(b.status), title: T('cycleStatus') });
-      actions.appendChild(cycle); actions.appendChild(rename); actions.appendChild(del);
-      rename.onclick = function (e) { e.stopPropagation(); opts.onRename && opts.onRename(b.id); };
+      actions.appendChild(preview); actions.appendChild(cycle); actions.appendChild(rename); actions.appendChild(del);
+      preview.onclick = function (e) { e.stopPropagation(); opts.onPreview && opts.onPreview(b.id); };
+      rename.onclick = function (e) { e.stopPropagation(); opts.onEdit && opts.onEdit(b.id); };
       del.onclick = function (e) { e.stopPropagation(); opts.onDelete && opts.onDelete(b.id); };
       cycle.onclick = function (e) { e.stopPropagation(); opts.onCycleStatus && opts.onCycleStatus(b.id); };
       card.appendChild(coverWrap); card.appendChild(title); card.appendChild(meta); card.appendChild(words); card.appendChild(actions);

@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
-  <link rel="manifest" href="manifest.webmanifest" />
   <meta name="theme-color" content="#4f6ef7" />
   <meta name="description" data-i18n-content="titleDesc" />
   <title data-i18n-meta-title="title">了了了写 · lelele-write</title>
@@ -63,7 +62,7 @@
       <div id="pane-body" hidden>
       <input id="chapter-title" class="editor-title" data-i18n-placeholder="chapterTitlePh" />
       <textarea id="editor" data-i18n-placeholder="editorPh"></textarea>
-      <div class="row">
+      <div class="row editor-toolbar">
         <button id="btn-undo" class="ghost" data-i18n-title="undo">↩</button>
         <button id="btn-redo" class="ghost" data-i18n-title="redo">↪</button>
         <button id="btn-snapshot" class="ghost" data-i18n="snapshot"></button>
@@ -77,8 +76,8 @@
           <option value="memoir">自传/经历</option>
         </select>
         <span class="spacer"></span>
-        <label class="small muted" data-i18n="import"></label>
-        <input type="file" id="file-import" accept="application/json" style="width:auto" />
+        <button id="btn-import" class="ghost small" data-i18n="import"></button>
+        <input type="file" id="file-import" accept="application/json" hidden />
       </div>
       </div>
     </main>

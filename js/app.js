@@ -76,7 +76,8 @@
       query: state.shelfQuery, genre: state.shelfGenre, status: state.shelfStatus,
       emptyKey: state.books.length ? 'noMatch' : 'noBook',
       onOpen: function (id) { selectBook(id); },
-      onRename: renameBook,
+      onPreview: openPreview,
+      onEdit: editBook,
       onDelete: deleteBook,
       onCycleStatus: cycleBookStatus
     });
@@ -148,28 +149,7 @@
     renderBookTree();
   }
 
-  /* ---------- 书稿整理：重命名 / 删除 / 状态循环 ---------- */
-  async function renameBook(id) {
-    const b = state.books.find(function (x) { return x.id === id; });
-    if (!b) return;
-    const T = window.WI18N.t;
-    const input = window.WUI.input('text', b.title || '', T('newChapterTitle'));
-    const ok = window.WUI.el('button', { class: 'primary', text: T('confirm') });
-    const cancel = window.WUI.el('button', { class: 'ghost', text: T('cancel') });
-    const dialog = window.WPanels.openDialog(T('renameBook'), [
-      window.WUI.field(T('renameBook'), input),
-      window.WUI.el('div', { class: 'row' }, [ok, cancel])
-    ]);
-    ok.onclick = async function () {
-      const v = input.value.trim();
-      await S.updateBook(id, { title: v || b.title });
-      dialog.close(); await refreshBooks();
-    };
-    cancel.onclick = function () { dialog.close(); };
-    input.focus();
-    input.select();
-  }
-
+  /* ---------- 书稿整理：删除 / 状态循环 ---------- */
   async function deleteBook(id) {
     const b = state.books.find(function (x) { return x.id === id; });
     if (!b) return;
@@ -324,6 +304,7 @@
     click('#btn-export-close', function () { $('#export-drawer').hidden = true; });
     // 导入
     on('#file-import', 'change', importFile);
+    click('#btn-import', function () { $('#file-import').click(); });
     // 一致性比对（右栏 #btn-scan2；左栏 #btn-scan 若存在同样绑定）
     click('#btn-scan2', runScan);
     click('#btn-scan', runScan);
@@ -359,35 +340,42 @@
     renderStats();
   }
 
-  async function newBook() {
+  function buildBookForm(seed) {
     const T = window.WI18N.t;
     const UI = window.WUI;
     const wrap = UI.el('div');
-    const title = UI.input('text', '', T('newBookTitle'));
-    const author = UI.input('text', '', T('fAuthor'));
-    const goal = UI.input('number', '', T('fGoalWords'));
+    const title = UI.input('text', seed ? seed.title : '', T('newChapterTitle'));
+    const author = UI.input('text', seed ? seed.author : '', T('fAuthor'));
+    const goal = UI.input('number', seed && seed.goalWords ? String(seed.goalWords) : '', T('fGoalWords'));
     const genreSel = UI.el('select');
-    const genres = window.WShelf.GENRES;
-    genres.forEach(function (g) {
-      const opt = UI.el('option', { value: g, text: T('genre-' + g) });
-      if (g === 'memoir') opt.selected = true;
-      genreSel.appendChild(opt);
+    window.WShelf.GENRES.forEach(function (g) {
+      const o = UI.el('option', { value: g, text: T('genre-' + g) });
+      if ((seed && seed.genre || 'memoir') === g) o.selected = true;
+      genreSel.appendChild(o);
     });
     const shapeSel = UI.el('select');
     ['rect', 'triangle', 'half', 'board'].forEach(function (s) {
       const o = UI.el('option', { value: s, text: T('shape-' + s) });
-      if (s === 'rect') o.selected = true;
+      if ((seed && seed.shape || 'rect') === s) o.selected = true;
       shapeSel.appendChild(o);
     });
     const ratioSel = UI.el('select');
     ['3:4', '2:3', '4:3', '1:1'].forEach(function (r) {
       const o = UI.el('option', { value: r, text: T('ratio-' + r) });
-      if (r === '3:4') o.selected = true;
+      if ((seed && seed.ratio || '3:4') === r) o.selected = true;
       ratioSel.appendChild(o);
     });
     const coverFile = UI.input('file'); coverFile.accept = 'image/*';
     const coverNote = UI.el('div', { class: 'small muted', text: T('coverImageHint') });
-
+    let clearCover = false;
+    let clearBtn = null;
+    if (seed && seed.coverImage && seed.coverImage.blob) {
+      clearBtn = UI.el('button', { class: 'ghost small', text: T('coverClear') });
+      clearBtn.onclick = function () {
+        clearCover = true; coverFile.value = '';
+        if (clearBtn) clearBtn.style.display = 'none';
+      };
+    }
     wrap.appendChild(UI.field(T('newBookTitle'), title));
     wrap.appendChild(UI.field(T('fAuthor'), author));
     wrap.appendChild(UI.field(T('fGoalWords'), goal));
@@ -396,35 +384,78 @@
     wrap.appendChild(UI.field(T('bookRatio'), ratioSel));
     wrap.appendChild(UI.field(T('coverImage'), coverFile));
     wrap.appendChild(coverNote);
+    if (clearBtn) wrap.appendChild(clearBtn);
+    return {
+      wrap,
+      read: function () {
+        return {
+          title: title.value.trim(), author: author.value.trim(),
+          goalWords: Number(goal.value) || 0,
+          genre: genreSel.value, shape: shapeSel.value, ratio: ratioSel.value,
+          coverFile: (coverFile.files && coverFile.files[0]) || null,
+          clearCover: clearCover
+        };
+      }
+    };
+  }
 
+  async function newBook() {
+    const T = window.WI18N.t;
+    const UI = window.WUI;
+    const form = buildBookForm(null);
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
-    const dialog = window.WPanels.openDialog(T('newBook'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
+    const dialog = window.WPanels.openDialog(T('newBook'), [form.wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
-      if (!title.value.trim()) return;
+      const d = form.read();
+      if (!d.title) return;
       const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
       let coverImage = null;
-      const f = coverFile.files && coverFile.files[0];
-      if (f) {
+      if (d.coverFile) {
         try {
-          const c = await window.WImages.compressFile(f);
+          const c = await window.WImages.compressFile(d.coverFile);
           coverImage = { mime: c.mime, blob: c.blob, name: c.name };
         } catch (e) { coverImage = null; }
       }
       const b = await S.createBook({
-        title: title.value.trim(),
-        author: author.value.trim(),
-        goalWords: Number(goal.value) || 0,
-        genre: genreSel.value,
-        shape: shapeSel.value,
-        ratio: ratioSel.value,
-        coverImage: coverImage,
-        coverColor: colors[Math.floor(Math.random() * colors.length)]
+        title: d.title, author: d.author, goalWords: d.goalWords,
+        genre: d.genre, shape: d.shape, ratio: d.ratio,
+        coverImage: coverImage, coverColor: colors[Math.floor(Math.random() * colors.length)]
       });
       dialog.close();
       await S.createChapter(b.id);
       await refreshBooks();
       selectBook(b.id);
+    };
+    cancel.onclick = function () { dialog.close(); };
+  }
+
+  async function editBook(id) {
+    const b = state.books.find(function (x) { return x.id === id; });
+    if (!b) return;
+    const T = window.WI18N.t;
+    const UI = window.WUI;
+    const form = buildBookForm(b);
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('editBook'), [form.wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
+    ok.onclick = async function () {
+      const d = form.read();
+      if (!d.title) return;
+      let coverImage = b.coverImage || null;
+      if (d.clearCover) coverImage = null;
+      else if (d.coverFile) {
+        try {
+          const c = await window.WImages.compressFile(d.coverFile);
+          coverImage = { mime: c.mime, blob: c.blob, name: c.name };
+        } catch (e) { /* 保留原封面 */ }
+      }
+      await S.updateBook(id, {
+        title: d.title, author: d.author, goalWords: d.goalWords,
+        genre: d.genre, shape: d.shape, ratio: d.ratio, coverImage: coverImage
+      });
+      dialog.close();
+      await refreshBooks();
     };
     cancel.onclick = function () { dialog.close(); };
   }
@@ -544,9 +575,10 @@
     $('#template-select').value = '';
   }
 
-  function openPreview() {
-    if (!state.book) return;
-    window.open('reader.html?book=' + encodeURIComponent(state.book.id), '_blank');
+  function openPreview(id) {
+    const bookId = id || (state.book && state.book.id);
+    if (!bookId) return;
+    window.open('reader.html?book=' + encodeURIComponent(bookId), '_blank');
   }
 
 async function runScan() {
