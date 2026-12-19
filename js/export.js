@@ -31,8 +31,7 @@
 
   /* ---------- JSON 备份 ---------- */
   async function exportJson(bookId) {
-    const book = await window.WStore.getBook(bookId);
-    if (!book) return;
+    const book = guardBook(await window.WStore.getBook(bookId));
     const chapters = await window.WStore.listChapters(bookId);
     const payload = {
       project: 'lelele-write',
@@ -62,24 +61,29 @@
     return String(s || 'book').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'book';
   }
 
+  function guardBook(book) {
+    if (!book) throw new Error((window.WI18N && window.WI18N.t('errEmptyBook')) || 'Book not found');
+    return book;
+  }
+
   /* ---------- TXT ---------- */
   async function exportTxt(bookId) {
-    const book = await window.WStore.getBook(bookId);
+    const book = guardBook(await window.WStore.getBook(bookId));
     const chapters = await window.WStore.listChapters(bookId);
     let out = book.title + (book.author ? ' / ' + book.author : '') + '\n\n';
     for (const c of chapters) {
-      out += c.title + '\n\n' + c.content + '\n\n';
+      out += c.title + '\n\n' + (c.content || '') + '\n\n';
     }
     download(new Blob([out], { type: 'text/plain;charset=utf-8' }), slug(book.title) + '.txt');
   }
 
   /* ---------- Markdown ---------- */
   async function exportMarkdown(bookId) {
-    const book = await window.WStore.getBook(bookId);
+    const book = guardBook(await window.WStore.getBook(bookId));
     const chapters = await window.WStore.listChapters(bookId);
     let out = '# ' + book.title + (book.author ? '\n*' + book.author + '*\n' : '\n');
     for (const c of chapters) {
-      out += '\n## ' + c.title + '\n\n' + c.content + '\n';
+      out += '\n## ' + c.title + '\n\n' + (c.content || '') + '\n';
     }
     download(new Blob([out], { type: 'text/markdown;charset=utf-8' }), slug(book.title) + '.md');
   }
@@ -90,7 +94,7 @@
     const JSZip = window.JSZip;
     if (!JSZip) throw new Error(window.WI18N.t('errNoZip'));
 
-    const book = await window.WStore.getBook(bookId);
+    const book = guardBook(await window.WStore.getBook(bookId));
     const chapters = await window.WStore.listChapters(bookId);
     const images = await window.WStore.listImages(bookId);
 
@@ -137,6 +141,7 @@
         if (hit && imgMap[hit.id]) return '<img alt="' + esc(alt) + '" src="' + imgMap[hit.id] + '"/>';
         return '';
       });
+      t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
       return t;
     }
 

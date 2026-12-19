@@ -10,14 +10,34 @@
     return { start: start, end: end, quote: quote };
   }
 
+  function noteDialog(seedText, onSave) {
+    const T = window.WI18N.t;
+    const area = window.WUI.textarea(seedText || '', T('annotateText'));
+    const ok = window.WUI.el('button', { class: 'primary', text: T('save') });
+    const cancel = window.WUI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('annotation'), [
+      window.WUI.field(T('annotateText'), area),
+      window.WUI.el('div', { class: 'row' }, [ok, cancel])
+    ]);
+    ok.onclick = function () {
+      const v = area.value.trim();
+      if (!v) return; // 空备注不入库
+      onSave(v); dialog.close();
+    };
+    cancel.onclick = function () { dialog.close(); };
+    area.focus();
+  }
+
   async function addFromSelection(chapterId) {
     const editor = document.querySelector('#editor');
     const sel = captureSelection(editor);
     if (!sel) { alert(window.WI18N.t('annotateFirst')); return null; }
-    const text = prompt(window.WI18N.t('annotateText'));
-    if (text == null) return null;
-    return window.WStore.createAnnotation(chapterId, {
-      start: sel.start, end: sel.end, quote: sel.quote, text: text
+    return new Promise(function (resolve) {
+      noteDialog('', function (text) {
+        window.WStore.createAnnotation(chapterId, {
+          start: sel.start, end: sel.end, quote: sel.quote, text: text
+        }).then(resolve);
+      });
     });
   }
 
@@ -58,9 +78,9 @@
       };
       const edit = WUI.el('button', { class: 'ghost small', text: window.WI18N.t('edit') });
       edit.onclick = function () {
-        const next = prompt(window.WI18N.t('annotateText'), n.text);
-        if (next == null) return;
-        window.WStore.updateAnnotation(n.id, { text: next.trim() }).then(function () { render(mount, chapterId); });
+        noteDialog(n.text, function (next) {
+          window.WStore.updateAnnotation(n.id, { text: next }).then(function () { render(mount, chapterId); });
+        });
       };
       const del = WUI.el('button', { class: 'danger small', text: window.WI18N.t('delete'), onclick: async function () {
         await window.WStore.deleteAnnotation(n.id);

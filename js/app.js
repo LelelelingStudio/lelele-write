@@ -61,6 +61,7 @@
     state.book = await S.getBook(id);
     state.chapters = await S.listChapters(id);
     state.chapter = state.chapters[0] || null;
+    window.WHistory.prune(state.chapters.map(function (c) { return c.id; }));
     renderBookTree();
     renderChapter();
     renderSidePanels();
@@ -151,10 +152,22 @@
   async function renameBook(id) {
     const b = state.books.find(function (x) { return x.id === id; });
     if (!b) return;
-    const title = prompt(window.WI18N.t('renameBook'), b.title || '');
-    if (title == null) return;
-    await S.updateBook(id, { title: title.trim() || b.title });
-    await refreshBooks();
+    const T = window.WI18N.t;
+    const input = window.WUI.input('text', b.title || '', T('newChapterTitle'));
+    const ok = window.WUI.el('button', { class: 'primary', text: T('confirm') });
+    const cancel = window.WUI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('renameBook'), [
+      window.WUI.field(T('renameBook'), input),
+      window.WUI.el('div', { class: 'row' }, [ok, cancel])
+    ]);
+    ok.onclick = async function () {
+      const v = input.value.trim();
+      await S.updateBook(id, { title: v || b.title });
+      dialog.close(); await refreshBooks();
+    };
+    cancel.onclick = function () { dialog.close(); };
+    input.focus();
+    input.select();
   }
 
   async function deleteBook(id) {
@@ -182,6 +195,7 @@
     if (!c) return;
     if (!window.WUI.confirm(window.WI18N.t('delChapter').replace('{n}', c.title || '?'))) return;
     await S.deleteChapter(id);
+    window.WHistory.clear(id);
     if (state.chapter && state.chapter.id === id) state.chapter = null;
     state.chapters = state.chapters.filter(function (x) { return x.id !== id; });
     await refreshBooks();
@@ -303,9 +317,9 @@
     click('#btn-snapshots', openSnapshots);
     // 导出
     click('#btn-export-epub', exportEpub);
-    click('#btn-export-txt', function () { window.WExport.exportTxt(state.book.id); });
-    click('#btn-export-md', function () { window.WExport.exportMarkdown(state.book.id); });
-    click('#btn-export-json', function () { window.WExport.exportJson(state.book.id); });
+    click('#btn-export-txt', function () { safeExport(window.WExport.exportTxt); });
+    click('#btn-export-md', function () { safeExport(window.WExport.exportMarkdown); });
+    click('#btn-export-json', function () { safeExport(window.WExport.exportJson); });
     click('#btn-export-drawer', toggleExportDrawer);
     click('#btn-export-close', function () { $('#export-drawer').hidden = true; });
     // 导入
@@ -477,8 +491,14 @@
     const dialog = window.WPanels.openDialog(T('snapshots'), [wrap]);
   }
 
+  async function safeExport(fn) {
+    if (!state.book) { toast(window.WI18N.t('errEmptyBook')); return; }
+    try { await fn(state.book.id); }
+    catch (e) { toast(window.WI18N.t('exportFailed') + (e.message || e)); }
+  }
+
   async function exportEpub() {
-    if (!state.book) return;
+    if (!state.book) { toast(window.WI18N.t('errEmptyBook')); return; }
     try {
       const res = await window.WExport.exportEpub(state.book.id);
       toast(window.WI18N.t('epubExported').replace('{c}', res.chapterCount).replace('{i}', res.imageCount));
@@ -489,9 +509,22 @@
     const file = e.target.files[0];
     if (!file) return;
     window.WImport.importJson(file, 'replace')
-      .then(function (r) { toast(window.WI18N.t('importOk').replace('{c}', r.chapters)); refreshBooks(); })
+      .then(async function (r) {
+        toast(window.WI18N.t('importOk').replace('{c}', r.chapters));
+        await refreshBooks();
+        await pruneAllHistory();
+      })
       .catch(function (err) { toast(window.WI18N.t('importFailed') + err.message); });
     e.target.value = '';
+  }
+
+  async function pruneAllHistory() {
+    const ids = [];
+    for (const b of state.books) {
+      const cs = await S.listChapters(b.id);
+      cs.forEach(function (c) { ids.push(c.id); });
+    }
+    window.WHistory.prune(ids);
   }
 
   function applyTemplate() {
@@ -520,13 +553,18 @@ async function runScan() {
     if (!state.book) return;
     const report = await window.WCheck.scan(state.book.id);
     const box = $('#scan-result');
+    const esc = window.WExport.esc;
     const unknown = report.unknown.slice(0, 20).map(function (u) {
-      return '<li>「' + u.name + '」· ' + u.chapter + '</li>';
+      return '<li>「' + esc(u.name) + '」· ' + esc(u.chapter) + '</li>';
+    }).join('');
+    const alias = report.aliasHits.slice(0, 20).map(function (a) {
+      return '<li>「' + esc(a.term) + '」· ' + esc(a.chapter) + '</li>';
     }).join('');
     const T = window.WI18N.t;
     box.innerHTML = '<div class="small muted">' + T('scanNote') + '</div>' +
       '<p>' + T('scanResult').replace('{u}', report.unknown.length).replace('{a}', report.aliasHits.length) + '</p>' +
-      (unknown ? '<ul class="small">' + unknown + '</ul>' : '<div class="small muted">' + T('scanClean') + '</div>');
+      (unknown ? '<ul class="small">' + unknown + '</ul>' : '<div class="small muted">' + T('scanClean') + '</div>') +
+      (alias ? '<div class="small muted" style="margin-top:6px">' + T('scanAlias') + '</div><ul class="small">' + alias + '</ul>' : '');
   }
 
   function toggleTheme() {
@@ -616,7 +654,7 @@ async function runScan() {
     $('#lang-select').onchange = function () {
       window.WI18N.set(this.value);
       syncTemplateLabels(); fillShelfFilters($('#shelf-genre'), $('#shelf-status'));
-      refreshSide(); renderStats();
+      renderBookTree(); refreshSide(); renderStats();
     };
 
     refreshSide();
@@ -789,6 +827,16 @@ async function runScan() {
     $('#stat-words').textContent = st.words + ' ' + T('chars');
     $('#stat-chapters').textContent = st.chapters + ' ' + T('chapters');
     $('#stat-min').textContent = T('minutes').replace('{n}', st.minutes);
+    const goal = Number(state.book.goalWords) || 0;
+    const goalEl = $('#stat-goal'), track = $('#goal-track'), fill = $('#goal-fill');
+    if (goal > 0 && goalEl && track && fill) {
+      const pct = Math.min(100, Math.round((st.words / goal) * 100));
+      goalEl.hidden = false; track.hidden = false;
+      goalEl.textContent = T('goalProgress').replace('{w}', st.words).replace('{g}', goal);
+      fill.style.width = pct + '%';
+    } else if (goalEl) {
+      goalEl.hidden = true; if (track) track.hidden = true;
+    }
     updateSaveState();
   }
 

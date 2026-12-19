@@ -360,6 +360,7 @@
   }
 
   function addImagePicker(mount) {
+    mount.innerHTML = ''; // 仅保留一个上传区，避免反复刷新后文件输入框累积
     const zone = UI.el('div', { class: 'drop-zone', role: 'button', tabindex: '0' });
     const hint = UI.el('div', { class: 'dz-hint', text: T('dropHint') });
     const picker = UI.el('input', { type: 'file', accept: 'image/*', multiple: true, style: 'display:none' });

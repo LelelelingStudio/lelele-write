@@ -20,7 +20,9 @@
   -webkit-backdrop-filter: blur(12px);
 }
 .topbar .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; }
-.stat-bar { display: flex; gap: 18px; color: var(--text-soft); font-size: 13px; }
+.stat-bar { display: flex; gap: 18px; align-items: center; color: var(--text-soft); font-size: 13px; }
+.goal-track { width: 90px; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.goal-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent, #4f6ef7); transition: width .3s ease; }
 
 /* ---- 侧栏 ---- */
 .side {
@@ -33,7 +35,7 @@
   gap: 14px;
   scrollbar-width: thin;
 }
-.side.right { border-right: none; border-left: 1px solid var(--line); }
+.side.right { border-right: none; border-left: 1px solid var(--line); padding-bottom: 100px; }
 
 /* ---- 中间编辑区 ---- */
 .editor-pane {

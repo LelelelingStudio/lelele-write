@@ -77,5 +77,14 @@
 
   function clear(id) { delete stacks[id]; save(); }
 
-  window.WHistory = { push, undo, redo, canUndo, canRedo, clear };
+  // 移除不在现存章节集合里的失效栈（删章 / 导入后清理）
+  function prune(validIds) {
+    const ok = new Set(validIds);
+    Object.keys(stacks).forEach(function (id) {
+      if (!ok.has(id)) delete stacks[id];
+    });
+    save();
+  }
+
+  window.WHistory = { push, undo, redo, canUndo, canRedo, clear, prune };
 })();
