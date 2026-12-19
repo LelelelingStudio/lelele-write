@@ -83,12 +83,34 @@
       }));
     }
 
-    // 碎片、图片、打卡
-    const rest = ['fragments', 'images', 'checkins'];
-    for (const key of rest) {
+    // 图片：旧图 id → 新图 id；ownerId 重映射到新章；正文稍后替换旧图 id
+    const imgMap = {};
+    for (const r of (data.images || [])) {
+      const oldId = r.id;
+      const row = await window.WDB.put('images', Object.assign({}, r, {
+        id: undefined, bookId: book.id,
+        ownerId: idMap[r.ownerId] || null
+      }));
+      imgMap[oldId] = row.id;
+    }
+
+    // 碎片、打卡（图片已单独处理）
+    for (const key of ['fragments', 'checkins']) {
       for (const r of (data[key] || [])) {
         await window.WDB.put(storeName(key), Object.assign({}, r, { id: undefined, bookId: book.id }));
       }
+    }
+
+    // 章节正文里的图片标记：旧图 id 替换为新图 id
+    for (const c of data.chapters) {
+      if (!c.content) continue;
+      const fresh = await window.WDB.get('chapters', idMap[c.id]);
+      if (!fresh) continue;
+      fresh.content = c.content.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
+        const nid = imgMap[src] || src;
+        return '![' + alt + '](' + nid + ')';
+      });
+      await window.WDB.put('chapters', fresh);
     }
 
     // 批注：章节 id 重映射

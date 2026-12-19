@@ -157,6 +157,31 @@
   async function cascadeDeleteChapter(chapterId) {
     const notes = await list('annotations', 'chapterId', chapterId);
     for (const n of notes) await del('annotations', n.id);
+
+    // 伏笔：指向被删章的埋设/回收字段置空
+    const foreshadows = await listAll('foreshadows');
+    for (const f of foreshadows) {
+      let changed = false;
+      if (f.plantedChapter === chapterId) { f.plantedChapter = null; changed = true; }
+      if (f.payoffChapter === chapterId) { f.payoffChapter = null; changed = true; }
+      if (changed) await put('foreshadows', f);
+    }
+
+    // 人物：chapterRefs 剔除被删章
+    const chars = await listAll('characters');
+    for (const ch of chars) {
+      const refs = (ch.chapterRefs || []).filter(function (r) { return r !== chapterId; });
+      if (refs.length !== (ch.chapterRefs || []).length) { ch.chapterRefs = refs; await put('characters', ch); }
+    }
+
+    // 图片：归属被删章的 ownerId 置空（图片本体保留，避免误删素材）
+    const imgs = await listAll('images');
+    for (const img of imgs) {
+      if (img.ownerType === 'chapter' && img.ownerId === chapterId) {
+        img.ownerType = 'fragment'; img.ownerId = null;
+        await put('images', img);
+      }
+    }
   }
 
   /* ---- 设置 ---- */

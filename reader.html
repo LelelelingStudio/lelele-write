@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>阅读 · 了了了写</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="stylesheet" href="css/base.css" />
+  <style>
+    .reader-shell { display: grid; grid-template-columns: 260px minmax(0,1fr); height: 100vh; }
+    .reader-side { border-right: 1px solid var(--line); overflow-y: auto; padding: 16px 12px; background: var(--bg-panel); }
+    .reader-side h2 { font-size: 15px; margin: 0 0 12px; }
+    .reader-ch { display: block; width: 100%; text-align: left; padding: 9px 12px; border: none; background: transparent; border-radius: 8px; color: var(--text-soft); cursor: pointer; font: inherit; }
+    .reader-ch.active, .reader-ch:hover { background: var(--accent-soft); color: var(--text); }
+    .reader-main { overflow-y: auto; padding: 32px 24px; }
+    .reader-paper { max-width: 720px; margin: 0 auto; }
+    .reader-paper h1 { font-size: 26px; margin: 0 0 6px; }
+    .reader-author { color: var(--text-soft); margin: 0 0 28px; }
+    .reader-chapter-title { font-size: 20px; border-bottom: 1px solid var(--line); padding-bottom: 8px; margin: 0 0 20px; }
+    .reader-paper p { line-height: var(--reader-lh, 1.9); margin: 0 0 14px; font-size: var(--reader-font, 18px); }
+    .reader-paper img { max-width: 100%; border-radius: 8px; }
+    .reader-bar { display: flex; align-items: center; gap: 10px; max-width: 720px; margin: 0 auto 16px; }
+    .reader-bar .spacer { flex: 1; }
+    .reader-nav { display: flex; justify-content: space-between; max-width: 720px; margin: 28px auto 0; gap: 12px; }
+    .reader-nav button { flex: 1; }
+    .reader-empty { max-width: 720px; margin: 60px auto; }
+    @media (max-width: 760px) {
+      .reader-shell { grid-template-columns: 1fr; }
+      .reader-side { border-right: none; border-bottom: 1px solid var(--line); max-height: 30vh; }
+    }
+  </style>
+  <script src="js/i18n.js"></script>
+</head>
+<body>
+  <div class="reader-shell">
+    <aside class="reader-side">
+      <h2 id="reader-book-title"></h2>
+      <div id="reader-ch-list"></div>
+    </aside>
+    <main class="reader-main">
+      <div class="reader-bar">
+        <a href="index.html" id="back-link">← <span data-i18n="backToWrite"></span></a>
+        <span class="spacer"></span>
+        <button id="btn-font-minus" class="ghost small" aria-label="font smaller">A−</button>
+        <button id="btn-font-plus" class="ghost small" aria-label="font larger">A+</button>
+        <button id="btn-theme" class="ghost small" aria-label="theme">🌓</button>
+      </div>
+      <div class="reader-paper" id="reader-paper"></div>
+      <div class="reader-nav">
+        <button id="btn-prev" class="ghost">← <span data-i18n="prevChapter"></span></button>
+        <button id="btn-next" class="ghost"><span data-i18n="nextChapter"></span> →</button>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/db.js"></script>
+  <script src="js/store.js"></script>
+  <script>
+    window.WI18N.init();
+    const PT = window.WI18N.t;
+    const $ = id => document.getElementById(id);
+
+    let book = null, chapters = [], imgUrls = [], cur = 0;
+    let font = Number(localStorage.getItem('llw-reader-font')) || 18;
+    let dark = localStorage.getItem('llw-reader-theme') === 'dark';
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      localStorage.setItem('llw-reader-theme', dark ? 'dark' : 'light');
+    }
+    function applyFont() {
+      document.documentElement.style.setProperty('--reader-font', font + 'px');
+      localStorage.setItem('llw-reader-font', String(font));
+    }
+    function renderChapter() {
+      const paper = $('reader-paper');
+      if (!chapters.length) {
+        paper.innerHTML = '<div class="reader-empty empty">' + PT('emptyChapter') + '</div>';
+        return;
+      }
+      const c = chapters[cur];
+      const lines = String(c.content || '').split(/\n/).map(function (line) {
+        let t = esc(line);
+        t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
+          const hit = imgUrls.find(function (x) { return x.id === src || x.name === src; });
+          return hit && hit.url ? '<img alt="' + esc(alt) + '" src="' + hit.url + '"/>' : '';
+        });
+        return t;
+      }).filter(Boolean);
+      const paras = lines.map(function (l) { return '<p>' + l + '</p>'; }).join('');
+      paper.innerHTML =
+        '<h1>' + esc(book.title || '') + '</h1>' +
+        (book.author ? '<p class="reader-author">' + esc(book.author) + '</p>' : '') +
+        '<h2 class="reader-chapter-title">' + esc(c.title || '') + '</h2>' + paras;
+      document.querySelectorAll('.reader-ch').forEach(function (el, i) { el.classList.toggle('active', i === cur); });
+      $('btn-prev').disabled = cur === 0;
+      $('btn-next').disabled = cur === chapters.length - 1;
+      $('.reader-main').scrollTop = 0;
+    }
+    function renderList() {
+      $('reader-book-title').textContent = book ? (book.title || '') : '';
+      const list = $('reader-ch-list');
+      list.innerHTML = '';
+      chapters.forEach(function (c, i) {
+        const b = document.createElement('button');
+        b.className = 'reader-ch'; b.textContent = c.title || (PT('chapter') + ' ' + (i + 1));
+        b.onclick = function () { cur = i; renderChapter(); };
+        list.appendChild(b);
+      });
+    }
+
+    (async function () {
+      applyTheme(); applyFont();
+      const params = new URLSearchParams(location.search);
+      let bookId = params.get('book');
+      if (!bookId) {
+        const books = await WStore.listBooks();
+        if (!books.length) { $('reader-paper').innerHTML = '<div class="reader-empty empty">' + PT('previewEmpty') + '</div>'; return; }
+        bookId = books[0].id;
+      }
+      book = await WStore.getBook(bookId);
+      if (!book) { $('reader-paper').innerHTML = '<div class="reader-empty empty">' + PT('previewNotFound') + '</div>'; return; }
+      chapters = await WStore.listChapters(bookId);
+      const images = await WStore.listImages(bookId);
+      imgUrls = images.map(function (img) {
+        return { id: img.id, name: img.name, url: img.blob ? URL.createObjectURL(img.blob) : null };
+      });
+      renderList(); renderChapter();
+      window.addEventListener('pagehide', function () { imgUrls.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); }); });
+    })();
+
+    $('btn-prev').onclick = function () { if (cur > 0) { cur--; renderChapter(); } };
+    $('btn-next').onclick = function () { if (cur < chapters.length - 1) { cur++; renderChapter(); } };
+    $('btn-font-minus').onclick = function () { font = Math.max(14, font - 1); applyFont(); };
+    $('btn-font-plus').onclick = function () { font = Math.min(26, font + 1); applyFont(); };
+    $('btn-theme').onclick = function () { dark = !dark; applyTheme(); };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') $('btn-prev').click();
+      if (e.key === 'ArrowRight') $('btn-next').click();
+    });
+  </script>
+</body>
+</html>

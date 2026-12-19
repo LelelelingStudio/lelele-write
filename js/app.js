@@ -34,6 +34,12 @@
     registerSW();
   }
 
+  function toggleExportDrawer() {
+    const d = $('#export-drawer');
+    if (!d) return;
+    d.hidden = !d.hidden;
+  }
+
   function toggleSide(e) {
     const side = e.currentTarget.closest('.side');
     if (!side) return;
@@ -202,11 +208,12 @@
   async function selectChapter(id) {
     await flushSave();
     state.chapter = await S.getChapter(id);
-    // 启动/切章时回放 cookie→LS 草稿，若比 IDB 新则回填（按当前章取）
+    // 启动/切章回放草稿：按时间戳优先，晚于 IDB 才回填；截断 cookie 不参与胜出
     const draft = window.WAutosave.recover(state.chapter.id);
-    if (draft && draft.chapterId === state.chapter.id) {
-      const idbWords = (state.chapter.content || '').length;
-      if ((draft.content || '').length > idbWords) {
+    if (draft && draft.chapterId === state.chapter.id && !draft.truncated) {
+      const idbTime = Number(state.chapter.updatedAt) || 0;
+      const draftTime = Number(draft.t) || 0;
+      if (draftTime > idbTime) {
         state.chapter.title = draft.title;
         state.chapter.content = draft.content;
       }
@@ -223,14 +230,19 @@
 
   /* ---------- 编辑区 ---------- */
   function renderChapter() {
-    const pane = $('#editor-pane');
     const T = window.WI18N.t;
+    const empty = $('#pane-empty');
+    const body = $('#pane-body');
     if (!state.chapter) {
-      pane.innerHTML = '<div class="empty">' + T('pickChapterEmpty') + '</div>';
+      if (empty) { empty.hidden = false; empty.textContent = T('pickChapterEmpty'); }
+      if (body) body.hidden = true;
       return;
     }
-    $('#chapter-title').value = state.chapter.title;
-    $('#editor').value = state.chapter.content;
+    if (empty) empty.hidden = true;
+    if (body) body.hidden = false;
+    const title = $('#chapter-title'), editor = $('#editor');
+    if (title) title.value = state.chapter.title;
+    if (editor) editor.value = state.chapter.content;
     state.dirty = false;
   }
 
@@ -290,6 +302,8 @@
     click('#btn-export-txt', function () { window.WExport.exportTxt(state.book.id); });
     click('#btn-export-md', function () { window.WExport.exportMarkdown(state.book.id); });
     click('#btn-export-json', function () { window.WExport.exportJson(state.book.id); });
+    click('#btn-export-drawer', toggleExportDrawer);
+    click('#btn-export-close', function () { $('#export-drawer').hidden = true; });
     // 导入
     on('#file-import', 'change', importFile);
     // 一致性比对（右栏 #btn-scan2；左栏 #btn-scan 若存在同样绑定）
@@ -314,12 +328,17 @@
 
   async function flushSave() {
     if (!state.chapter || !state.dirty) return;
-    await S.updateChapter(state.chapter.id, {
-      title: $('#chapter-title').value,
-      content: $('#editor').value
-    });
-    state.chapter = await S.getChapter(state.chapter.id);
-    state.dirty = false;
+    try {
+      await S.updateChapter(state.chapter.id, {
+        title: $('#chapter-title').value,
+        content: $('#editor').value
+      });
+      state.chapter = await S.getChapter(state.chapter.id);
+      state.dirty = false;
+    } catch (e) {
+      state.dirty = true; // 落库失败保留脏标记，不谎称已保存
+      toast(window.WI18N.t('saveFailed') + (e.message || e));
+    }
     updateSaveState();
     renderStats();
   }
@@ -366,9 +385,24 @@
   async function saveSnapshot() {
     if (!state.chapter) return;
     await flushSave();
-    const label = prompt(window.WI18N.t('snapshotLabel'), '');
-    await S.addSnapshot(state.chapter.id, label, false);
-    toast(window.WI18N.t('snapshotSaved'));
+    const T = window.WI18N.t;
+    const labelInput = window.WUI.input('text', '', T('snapshotLabel'));
+    const ok = window.WUI.el('button', { class: 'primary', text: T('confirm') });
+    const cancel = window.WUI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('snapshot'), [
+      window.WUI.field(T('snapshotLabel'), labelInput),
+      window.WUI.el('div', { class: 'row' }, [ok, cancel])
+    ]);
+    cancel.onclick = function () { dialog.close(); };
+    ok.onclick = async function () {
+      try {
+        await S.addSnapshot(state.chapter.id, labelInput.value.trim(), false);
+        dialog.close();
+        toast(T('snapshotSaved'));
+      } catch (e) {
+        toast(T('saveFailed') + (e.message || e));
+      }
+    };
   }
 
   async function openSnapshots() {
@@ -446,14 +480,35 @@
 
   function openPreview() {
     if (!state.book) return;
-    window.open('epub-preview.html?book=' + encodeURIComponent(state.book.id), '_blank');
+    window.open('reader.html?book=' + encodeURIComponent(state.book.id), '_blank');
   }
 
-  function openInRead() {
-    // read 侧现成入口：reader.html 导入区可上传 DRM-free EPUB；
-    // 跨站无法直传本地文件，MVP 先跳转到导入页，用户把刚导出的 EPUB 拖入。
-    window.open('https://read.leleleling.site/reader.html', '_blank');
-    notify(window.WI18N.t('openReadHint'));
+  async function openInRead() {
+    if (!state.book) return;
+    // 跨站无法直读对方 IndexedDB；纯前端可行路径：把书稿（标题+作者+各章纯正文，不带本地 blob 图片）
+    // 打包成 JSON，压缩进 URL 直接喂给读侧阅读器。超长书稿回退到导出 EPUB。
+    try {
+      const chapters = await S.listChapters(state.book.id);
+      const payload = {
+        title: state.book.title || state.book.author || 'Untitled',
+        author: state.book.author || '',
+        chapters: chapters.map(function (c) {
+          return { title: c.title || '', paragraphs: String(c.content || '').split(/\n/) };
+        })
+      };
+      const compressed = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
+      const url = 'https://read.leleleling.site/reader.html?source=inline&d=' + compressed;
+      if (url.length > 6000) {
+        // URL 过长（书稿太大）：回退走 EPUB 导出
+        notify(window.WI18N.t('openReadTooLong'));
+        exportEpub();
+        return;
+      }
+      window.open(url, '_blank');
+    } catch (e) {
+      notify(window.WI18N.t('openReadHint'));
+      window.open('https://read.leleleling.site/reader.html', '_blank');
+    }
   }
 
   async function runScan() {

@@ -48,6 +48,8 @@
     </aside>
 
     <main class="editor-pane" id="editor-pane">
+      <div class="empty" id="pane-empty" hidden></div>
+      <div id="pane-body" hidden>
       <input id="chapter-title" class="editor-title" data-i18n-placeholder="chapterTitlePh" />
       <textarea id="editor" data-i18n-placeholder="editorPh"></textarea>
       <div class="row">
@@ -67,6 +69,7 @@
         <label class="small muted" data-i18n="import"></label>
         <input type="file" id="file-import" accept="application/json" style="width:auto" />
       </div>
+      </div>
     </main>
 
     <aside class="side right" id="side-right">
@@ -76,23 +79,30 @@
     </aside>
   </div>
 
-  <!-- 导出菜单 -->
-  <div class="card" style="position:fixed;right:16px;bottom:16px;min-width:180px">
-    <h3 data-i18n="exportPanel">导出 / 对接</h3>
-    <div class="row" style="flex-wrap:wrap">
-      <button id="btn-export-epub" class="primary" data-i18n="epub"></button>
-      <button id="btn-preview" class="ghost" data-i18n="preview"></button>
-      <button id="btn-open-read" class="ghost" data-i18n="openRead"></button>
-      <button id="btn-export-txt" data-i18n="txt"></button>
-      <button id="btn-export-md" data-i18n="markdown"></button>
-      <button id="btn-export-json" data-i18n="json"></button>
-    </div>
-    <div class="small muted" style="margin-top:8px" data-i18n="exportExplain"></div>
-    <div class="small muted" style="margin-top:6px" data-i18n="shareHint"></div>
-    <div class="small muted" style="margin-top:6px" data-i18n="backupWarn"></div>
-    <div class="small muted" style="margin-top:6px" data-i18n="openReadNote"></div>
-    <div class="small muted" style="margin-top:6px">
-      <a href="privacy.html" data-i18n="privacyTitle"></a>
+  <!-- 导出抽屉：平时只留小按钮，点开展开，不再悬浮遮挡右栏 -->
+  <button id="btn-export-drawer" class="export-fab" data-i18n-title="exportPanel" aria-label="export">⇪</button>
+  <div id="export-drawer" class="export-drawer" hidden>
+    <div class="card">
+      <div class="row">
+        <h3 style="margin:0" data-i18n="exportPanel">导出 / 对接</h3>
+        <span class="spacer"></span>
+        <button id="btn-export-close" class="ghost small" data-i18n="close">✕</button>
+      </div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        <button id="btn-export-epub" class="primary" data-i18n="epub"></button>
+        <button id="btn-preview" class="ghost" data-i18n="preview"></button>
+        <button id="btn-open-read" class="ghost" data-i18n="openRead"></button>
+        <button id="btn-export-txt" data-i18n="txt"></button>
+        <button id="btn-export-md" data-i18n="markdown"></button>
+        <button id="btn-export-json" data-i18n="json"></button>
+      </div>
+      <div class="small muted" style="margin-top:8px" data-i18n="exportExplain"></div>
+      <div class="small muted" style="margin-top:6px" data-i18n="shareHint"></div>
+      <div class="small muted" style="margin-top:6px" data-i18n="backupWarn"></div>
+      <div class="small muted" style="margin-top:6px" data-i18n="openReadNote"></div>
+      <div class="small muted" style="margin-top:6px">
+        <a href="privacy.html" data-i18n="privacyTitle"></a>
+      </div>
     </div>
   </div>
 

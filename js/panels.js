@@ -116,10 +116,14 @@
     const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
     const dialog = openDialog(T('dialogChar'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
-      const data = readCharacterForm(wrap);
-      if (c.id) await S.updateCharacter(c.id, data);
-      else await S.createCharacter(state.book.id, data);
-      dialog.close(); refresh();
+      try {
+        const data = readCharacterForm(wrap);
+        if (c && c.id) await S.updateCharacter(c.id, data);
+        else await S.createCharacter(state.book.id, data);
+        dialog.close(); refresh();
+      } catch (e) {
+        alert((T('saveFailed') || '保存失败：') + (e.message || e));
+      }
     };
     cancel.onclick = function () { dialog.close(); };
   }

@@ -60,10 +60,15 @@
 
   async function flushIDB() {
     if (!state.dirty || !state.chapterId) return;
-    await window.WStore.updateChapter(state.chapterId, { title: state.title, content: state.content });
-    state.dirty = false;
-    last.idb = Date.now();
-    lastSavedAt = Date.now();
+    try {
+      await window.WStore.updateChapter(state.chapterId, { title: state.title, content: state.content });
+      state.dirty = false;
+      last.idb = Date.now();
+      lastSavedAt = Date.now();
+    } catch (e) {
+      // 落库失败：保留 dirty，不谎称已保存，由上层提示
+      last.idb = 0;
+    }
   }
 
   function readLS() {
@@ -76,9 +81,13 @@
     } catch (e) { return {}; }
   }
 
-  /* 启动回放：cookie 最新 → LS → IDB（IDB 由 app 层加载） */
+  /* 启动回放：LS → cookie；cookie 是截断头段，不参与胜出（IDB 由 app 层加载） */
   function recover(chapterId) {
-    // 1) cookie
+    // 1) localStorage（按章取，完整正文）
+    const drafts = readLS();
+    const ls = chapterId ? drafts[chapterId] : Object.values(drafts)[0];
+    if (ls && ls.chapterId) return ls;
+    // 2) cookie（截断，仅作最后兜底，且标记 truncated 供上层判断）
     const ck = document.cookie.split('; ').find(function (c) { return c.startsWith(COOKIE_KEY + '='); });
     if (ck) {
       try {
@@ -86,10 +95,6 @@
         if (raw.chapterId && (!chapterId || raw.chapterId === chapterId)) return raw;
       } catch (e) { /* ignore */ }
     }
-    // 2) localStorage（按章取）
-    const drafts = readLS();
-    const ls = chapterId ? drafts[chapterId] : Object.values(drafts)[0];
-    if (ls && ls.chapterId) return ls;
     return null;
   }
 
