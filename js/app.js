@@ -680,37 +680,37 @@ async function runScan() {
     const T = window.WI18N.t;
     right.innerHTML = toggleRight + `
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><span class="hint" data-i18n-title="hintCharacters">?</span><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><button type="button" class="hint" data-i18n-title="hintCharacters">?</button><span class="spacer"></span>
           <button class="ghost small" id="btn-add-char" data-i18n="add"></button></div>
         <div id="char-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="codex"></h3><span class="hint" data-i18n-title="hintCodex">?</span><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="codex"></h3><button type="button" class="hint" data-i18n-title="hintCodex">?</button><span class="spacer"></span>
           <button class="ghost small" id="btn-add-codex" data-i18n="add"></button></div>
         <div id="codex-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="timeline"></h3><span class="hint" data-i18n-title="hintTimeline">?</span><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="timeline"></h3><button type="button" class="hint" data-i18n-title="hintTimeline">?</button><span class="spacer"></span>
           <button class="ghost small" id="btn-add-time" data-i18n="add"></button></div>
         <div id="timeline-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="foreshadow"></h3><span class="hint" data-i18n-title="hintForeshadow">?</span><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="foreshadow"></h3><button type="button" class="hint" data-i18n-title="hintForeshadow">?</button><span class="spacer"></span>
           <button class="ghost small" id="btn-add-foreshadow" data-i18n="add"></button></div>
         <div id="foreshadow-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="fragments"></h3><span class="hint" data-i18n-title="hintFragments">?</span><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="fragments"></h3><button type="button" class="hint" data-i18n-title="hintFragments">?</button><span class="spacer"></span>
           <button class="ghost small" id="btn-add-fragment" data-i18n="add"></button></div>
         <div id="fragment-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="images"></h3><span class="hint" data-i18n-title="hintImages">?</span></div>
+        <div class="row"><h3 style="margin:0" data-i18n="images"></h3><button type="button" class="hint" data-i18n-title="hintImages">?</button></div>
         <div id="image-list"></div>
         <div id="image-picker"></div>
       </div>
       <div class="card">
-        <h3 data-i18n="graph"></h3><span class="hint" data-i18n-title="hintGraph">?</span>
+        <h3 data-i18n="graph"></h3><button type="button" class="hint" data-i18n-title="hintGraph">?</button>
         <div id="graph-list"></div>
       </div>
       <div class="card">
@@ -718,7 +718,7 @@ async function runScan() {
         <div id="classic-panel" class="small"></div>
       </div>
       <div class="card">
-        <h3 data-i18n="annotation"></h3><span class="hint" data-i18n-title="hintAnnotation">?</span>
+        <h3 data-i18n="annotation"></h3><button type="button" class="hint" data-i18n-title="hintAnnotation">?</button>
         <div id="annotation-list"></div>
       </div>
       <div class="card">
