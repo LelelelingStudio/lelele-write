@@ -360,17 +360,32 @@
   }
 
   function addImagePicker(mount) {
-    const picker = UI.el('input', { type: 'file', accept: 'image/*', style: 'width:auto' });
-    picker.onchange = async function () {
-      const file = picker.files[0];
-      if (!file) return;
+    const zone = UI.el('div', { class: 'drop-zone', role: 'button', tabindex: '0' });
+    const hint = UI.el('div', { class: 'dz-hint', text: T('dropHint') });
+    const picker = UI.el('input', { type: 'file', accept: 'image/*', multiple: true, style: 'display:none' });
+    zone.appendChild(hint);
+    zone.appendChild(picker);
+
+    async function handleFiles(files) {
+      if (!files || !files.length) return;
       try {
-        await window.WImages.addImage(state.book.id, file, 'chapter', state.chapter ? state.chapter.id : null);
+        for (const f of Array.from(files)) {
+          await window.WImages.addImage(state.book.id, f, 'chapter', state.chapter ? state.chapter.id : null);
+        }
         refresh();
       } catch (e) { alert(e.message); }
       picker.value = '';
-    };
-    mount.appendChild(picker);
+    }
+    zone.onclick = function () { picker.click(); };
+    zone.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } };
+    picker.onchange = function () { handleFiles(picker.files); };
+    zone.addEventListener('dragover', function (e) { e.preventDefault(); zone.classList.add('drag-over'); });
+    zone.addEventListener('dragleave', function () { zone.classList.remove('drag-over'); });
+    zone.addEventListener('drop', function (e) {
+      e.preventDefault(); zone.classList.remove('drag-over');
+      handleFiles(e.dataTransfer.files);
+    });
+    mount.appendChild(zone);
   }
 
   /* ---------- 弹窗 ---------- */

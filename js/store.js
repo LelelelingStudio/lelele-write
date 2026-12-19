@@ -12,6 +12,7 @@
     const book = Object.assign({
       title: (window.WI18N && window.WI18N.t('untitledBook')) || '未命名书稿', author: '', genre: 'memoir',
       goalWords: 0, status: 'writing', coverColor: '#4f6ef7',
+      shape: 'rect', ratio: '3:4', coverImage: null,
       meta: {}, chapters: 0
     }, data || {});
     return DB.put('books', book);

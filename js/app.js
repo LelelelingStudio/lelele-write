@@ -353,27 +353,58 @@
     const author = UI.input('text', '', T('fAuthor'));
     const goal = UI.input('number', '', T('fGoalWords'));
     const genreSel = UI.el('select');
-    const genres = ['memoir', 'narrative', 'scifi', 'expository', 'other'];
-    genres.forEach(function (g, i) {
+    const genres = window.WShelf.GENRES;
+    genres.forEach(function (g) {
       const opt = UI.el('option', { value: g, text: T('genre-' + g) });
       if (g === 'memoir') opt.selected = true;
       genreSel.appendChild(opt);
     });
+    const shapeSel = UI.el('select');
+    ['rect', 'triangle', 'half', 'board'].forEach(function (s) {
+      const o = UI.el('option', { value: s, text: T('shape-' + s) });
+      if (s === 'rect') o.selected = true;
+      shapeSel.appendChild(o);
+    });
+    const ratioSel = UI.el('select');
+    ['3:4', '2:3', '4:3', '1:1'].forEach(function (r) {
+      const o = UI.el('option', { value: r, text: T('ratio-' + r) });
+      if (r === '3:4') o.selected = true;
+      ratioSel.appendChild(o);
+    });
+    const coverFile = UI.input('file'); coverFile.accept = 'image/*';
+    const coverNote = UI.el('div', { class: 'small muted', text: T('coverImageHint') });
+
     wrap.appendChild(UI.field(T('newBookTitle'), title));
     wrap.appendChild(UI.field(T('fAuthor'), author));
     wrap.appendChild(UI.field(T('fGoalWords'), goal));
     wrap.appendChild(UI.field(T('newBookGenre'), genreSel));
+    wrap.appendChild(UI.field(T('bookShape'), shapeSel));
+    wrap.appendChild(UI.field(T('bookRatio'), ratioSel));
+    wrap.appendChild(UI.field(T('coverImage'), coverFile));
+    wrap.appendChild(coverNote);
+
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
     const dialog = window.WPanels.openDialog(T('newBook'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
       if (!title.value.trim()) return;
       const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
+      let coverImage = null;
+      const f = coverFile.files && coverFile.files[0];
+      if (f) {
+        try {
+          const c = await window.WImages.compressFile(f);
+          coverImage = { mime: c.mime, blob: c.blob, name: c.name };
+        } catch (e) { coverImage = null; }
+      }
       const b = await S.createBook({
         title: title.value.trim(),
         author: author.value.trim(),
         goalWords: Number(goal.value) || 0,
         genre: genreSel.value,
+        shape: shapeSel.value,
+        ratio: ratioSel.value,
+        coverImage: coverImage,
         coverColor: colors[Math.floor(Math.random() * colors.length)]
       });
       dialog.close();

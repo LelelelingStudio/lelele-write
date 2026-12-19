@@ -178,7 +178,55 @@
   .export-drawer { right: 12px; left: 12px; width: auto; }
 }
 
+/* ---- 图片上传拖拽区 ---- */
+.drop-zone {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 72px; padding: 16px 14px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-sub);
+  color: var(--text-soft);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .18s, background .18s, transform .12s;
+}
+.drop-zone:hover { border-color: var(--accent); background: var(--accent-soft); }
+.drop-zone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: scale(1.01);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+}
+.dz-hint { font-size: 13px; line-height: 1.5; }
+
 /* ---- 书架封面卡片 ---- */
+.book-cover {
+  width: 100%;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 700; font-size: 22px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+.book-cover[data-shape="triangle"] {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  aspect-ratio: 1 / 1;
+}
+.book-cover[data-shape="half"] {
+  border-radius: 100% 100% 0 0 / 100% 100% 0 0;
+  aspect-ratio: 2 / 1;
+}
+.book-cover[data-shape="board"] {
+  border-radius: 16px;
+  position: relative;
+  padding-left: 14px;
+}
+.book-cover[data-shape="board"]::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px;
+  background: rgba(0, 0, 0, 0.22); border-radius: 16px 0 0 16px;
+}
 .book-card {
   background: var(--bg-panel);
   backdrop-filter: blur(8px);

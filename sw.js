@@ -1,5 +1,5 @@
 /* lelele-write / sw.js  离线缓存（增强项，注册失败静默降级） */
-const CACHE_NAME = 'lelele-write-v11';
+const CACHE_NAME = 'lelele-write-v12';
 
 const PRECACHE_ASSETS = [
   './', './index.html', './404.html', './epub-preview.html', './reader.html', './privacy.html',
@@ -9,7 +9,7 @@ const PRECACHE_ASSETS = [
   './js/ui-helpers.js', './js/images.js', './js/panels.js', './js/graph.js',
   './js/templates.js', './js/bookshelf.js', './js/history.js', './js/annotations.js',
   './js/export.js', './js/import.js', './js/app.js',
-  './assets/vendor/jszip.min.js',
+  './assets/vendor/jszip.min.js', './assets/vendor/page-flip.browser.js',
   './manifest.webmanifest', './assets/icon.svg'
 ];
 

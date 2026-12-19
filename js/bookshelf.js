@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const GENRES = ['memoir', 'narrative', 'scifi', 'expository', 'other'];
+  const GENRES = ['memoir', 'narrative', 'scifi', 'expository', 'comic', 'illustration', 'picture', 'essay', 'other'];
   const STATUS = ['writing', 'drafting', 'editing', 'done', 'archived'];
 
   function statusLabel(k) { return window.WI18N.t('status-' + k) || k; }
@@ -47,13 +47,20 @@
     }
 
     const T = window.WI18N.t;
-    const grid = WUI.el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px' });
+    const RATIO = { '3:4': '3 / 4', '2:3': '2 / 3', '4:3': '4 / 3', '1:1': '1 / 1' };
+    const grid = WUI.el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px' });
     filtered.forEach(function (b) {
       const card = WUI.el('div', { class: 'card book-card', 'data-id': b.id, style: 'cursor:pointer' });
-      const cover = WUI.el('div', {
-        style: 'height:84px;border-radius:14px;background:linear-gradient(135deg,' + (b.coverColor || 'var(--accent)') + ',#6366f1);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;margin-bottom:10px'
-      });
-      cover.textContent = (b.title || '?').slice(0, 1);
+      const ratio = RATIO[b.ratio] || '3 / 4';
+      const coverWrap = WUI.el('div', { class: 'book-cover', 'data-shape': b.shape || 'rect', style: 'aspect-ratio:' + ratio });
+      let coverImg = null;
+      if (b.coverImage && b.coverImage.blob) {
+        coverImg = WUI.el('img', { src: URL.createObjectURL(b.coverImage.blob), alt: b.title || '', style: 'width:100%;height:100%;object-fit:cover;display:block' });
+        coverWrap.appendChild(coverImg);
+      } else {
+        coverWrap.style.background = 'linear-gradient(135deg,' + (b.coverColor || 'var(--accent)') + ',#6366f1)';
+        coverWrap.textContent = (b.title || '?').slice(0, 1);
+      }
       const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || T('untitled') });
       const meta = WUI.el('div', { class: 'small muted', text: genreLabel(b.genre) + ' · ' + statusLabel(b.status) });
       const words = WUI.el('div', { class: 'small muted', text: ((b.meta && b.meta.words) || 0) + ' ' + T('chars') });
@@ -65,7 +72,7 @@
       rename.onclick = function (e) { e.stopPropagation(); opts.onRename && opts.onRename(b.id); };
       del.onclick = function (e) { e.stopPropagation(); opts.onDelete && opts.onDelete(b.id); };
       cycle.onclick = function (e) { e.stopPropagation(); opts.onCycleStatus && opts.onCycleStatus(b.id); };
-      card.appendChild(cover); card.appendChild(title); card.appendChild(meta); card.appendChild(words); card.appendChild(actions);
+      card.appendChild(coverWrap); card.appendChild(title); card.appendChild(meta); card.appendChild(words); card.appendChild(actions);
       card.onclick = function () { opts.onOpen && opts.onOpen(b.id); };
       grid.appendChild(card);
     });
