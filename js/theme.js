@@ -9,6 +9,8 @@
     accent: '#4f6ef7'
   };
 
+  let current = Object.assign({}, DEFAULTS);
+
   async function load() {
     const settings = {};
     for (const k of Object.keys(DEFAULTS)) {
@@ -19,6 +21,7 @@
   }
 
   function apply(s) {
+    current = Object.assign({}, current, s);
     document.documentElement.setAttribute('data-theme', s.theme);
     document.documentElement.style.setProperty('--editor-font', s.editorFont + 'px');
     document.documentElement.style.setProperty('--editor-lh', s.editorLh);
@@ -31,5 +34,16 @@
     apply(cur);
   }
 
-  window.WTheme = { load, set, DEFAULTS };
+  // 导出当前外观（含默认值兜底），备份与设置面板回填用
+  function snapshot() { return Object.assign({}, current); }
+
+  async function restore(s) {
+    if (!s) return;
+    for (const k of Object.keys(DEFAULTS)) {
+      if (s[k] != null) await window.WDB.setSetting('theme:' + k, s[k]);
+    }
+    await load();
+  }
+
+  window.WTheme = { load, set, snapshot, restore, DEFAULTS };
 })();

@@ -24,6 +24,7 @@
 
     try {
       await populate(book.id, data);
+      if (data.settings && typeof data.settings === 'object') await window.WTheme.restore(data.settings);
     } catch (e) {
       // 中途失败：回滚刚建的孤儿书及其从属，避免留下半成品
       await window.WDB.cascadeDeleteBook(book.id);

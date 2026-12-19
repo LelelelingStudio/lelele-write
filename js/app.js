@@ -319,6 +319,8 @@
     click('#btn-focus', function () { $('#editor-pane').classList.toggle('fullscreen'); });
     // 主题
     click('#btn-theme', toggleTheme);
+    // 外观设置
+    click('#btn-settings', openSettings);
     // 安装到桌面（PWA）
     click('#btn-install', installApp);
   }
@@ -613,6 +615,60 @@ async function runScan() {
   function toggleTheme() {
     const cur = document.documentElement.getAttribute('data-theme') || 'light';
     window.WTheme.set('theme', cur === 'light' ? 'dark' : 'light');
+  }
+
+  function openSettings() {
+    const T = window.WI18N.t;
+    const UI = window.WUI;
+    const cur = window.WTheme.snapshot();
+
+    // 主题分段
+    const lightBtn = UI.el('button', { class: 'ghost small', text: T('lightTheme') });
+    const darkBtn = UI.el('button', { class: 'ghost small', text: T('darkTheme') });
+    function markTheme() {
+      lightBtn.classList.toggle('primary', cur.theme !== 'dark');
+      darkBtn.classList.toggle('primary', cur.theme === 'dark');
+    }
+    lightBtn.onclick = function () { window.WTheme.set('theme', 'light'); markTheme(); };
+    darkBtn.onclick = function () { window.WTheme.set('theme', 'dark'); markTheme(); };
+    markTheme();
+
+    // 字号
+    const fontRange = UI.el('input', { type: 'range', min: 14, max: 22, step: 1, value: String(cur.editorFont) });
+    const fontVal = UI.el('span', { class: 'small muted', text: cur.editorFont + 'px' });
+    fontRange.addEventListener('input', function () {
+      const v = Number(fontRange.value); fontVal.textContent = v + 'px';
+      window.WTheme.set('editorFont', v);
+    });
+
+    // 行距
+    const lhRange = UI.el('input', { type: 'range', min: 1.5, max: 2.2, step: 0.1, value: String(cur.editorLh) });
+    const lhVal = UI.el('span', { class: 'small muted', text: Number(cur.editorLh).toFixed(1) });
+    lhRange.addEventListener('input', function () {
+      const v = Number(lhRange.value); lhVal.textContent = v.toFixed(1);
+      window.WTheme.set('editorLh', v);
+    });
+
+    // 强调色板
+    const ACCENTS = ['#4f6ef7', '#2f9e6e', '#d96b57', '#8a63e8', '#3a7d99'];
+    const swatches = UI.el('div', { class: 'row', style: 'gap:10px' });
+    ACCENTS.forEach(function (c) {
+      const sw = UI.el('button', { class: 'swatch', style: 'background:' + c, 'aria-label': c });
+      if (cur.accent === c) sw.classList.add('active');
+      sw.onclick = function () {
+        window.WTheme.set('accent', c);
+        swatches.querySelectorAll('.swatch').forEach(function (x) { x.classList.remove('active'); });
+        sw.classList.add('active');
+      };
+      swatches.appendChild(sw);
+    });
+
+    window.WPanels.openDialog(T('settingsTitle'), [
+      UI.field(T('themeLabel'), UI.el('div', { class: 'row' }, [lightBtn, darkBtn])),
+      UI.field(T('editorFont'), UI.el('div', { class: 'row' }, [fontRange, fontVal])),
+      UI.field(T('editorLh'), UI.el('div', { class: 'row' }, [lhRange, lhVal])),
+      UI.field(T('accentColor'), swatches)
+    ]);
   }
 
   /* ---------- 右栏：辅助面板（可编辑） ---------- */

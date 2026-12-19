@@ -49,7 +49,7 @@
         });
       };
       req.onsuccess = function () { resolve(req.result); };
-      req.onerror = function () { reject(req.error); };
+      req.onerror = function () { dbPromise = null; reject(req.error); }; // 首败不缓存，允许下次重试
     });
     return dbPromise;
   }

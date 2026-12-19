@@ -47,7 +47,8 @@
       fragments: await window.WStore.listFragments(bookId),
       images: await window.WStore.listImages(bookId),
       annotations: [],
-      checkins: await window.WStore.listCheckins(bookId)
+      checkins: await window.WStore.listCheckins(bookId),
+      settings: window.WTheme.snapshot()
     };
     // 批注挂章节
     for (const c of chapters) {

@@ -158,6 +158,17 @@
 .ui-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
 .ui-field label, .ui-field > label { font-size: 13px; color: var(--text-soft); }
 .ui-field input, .ui-field textarea, .ui-field select { width: 100%; }
+.ui-field input[type="range"] { flex: 1; width: auto; }
+
+/* 强调色板 */
+button.swatch {
+  width: 28px; height: 28px; border-radius: 50%;
+  padding: 0; border: 2px solid transparent; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  transition: transform .12s ease, border-color .18s ease;
+}
+button.swatch:hover { transform: scale(1.08); }
+button.swatch.active { border-color: #fff; outline: 2px solid var(--accent); }
 
 /* ---- 弹窗遮罩：弱高斯模糊（约 6px） ---- */
 .modal-mask {
