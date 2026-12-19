@@ -3,7 +3,7 @@
  * 三层定时保存（最新→最持久）：
  *   cookie(每 1s)  →  localStorage(每 1min)  →  IndexedDB(每 10min)
  * 恢复顺序（启动时由软到硬回放）：cookie → LS → IDB
- * 仅缓存当前章节草稿 + 标题；结构化书稿仍落 IDB。
+ * 草稿按 chapterId 分键缓冲，切章不串稿；结构化书稿仍落 IDB。
  * 注意：cookie 单值 ~4KB，超长草稿只存截断头段用于防丢，
  *       完整正文以 1min LS / 10min IDB 为准。
  * ========================================================= */
@@ -20,6 +20,7 @@
   let state = { chapterId: null, title: '', content: '', dirty: false };
   let timers = { cookie: null, ls: null, idb: null };
   let last = { ls: 0, idb: 0 };
+  let lastSavedAt = null;
 
   function set(chapterId, title, content) {
     state = { chapterId: chapterId, title: title, content: content, dirty: true };
@@ -33,23 +34,26 @@
   }
 
   function cookieVal() {
-    const body = state.content.length > COOKIE_MAX
+    const truncated = state.content.length > COOKIE_MAX;
+    const body = truncated
       ? state.content.slice(0, COOKIE_MAX) + '…'
       : state.content;
-    return JSON.stringify({ chapterId: state.chapterId, title: state.title, content: body, t: Date.now() });
+    return JSON.stringify({ chapterId: state.chapterId, title: state.title, content: body, t: Date.now(), truncated: truncated });
   }
 
   function flushCookie() {
-    if (!state.dirty) return;
+    if (!state.dirty || !state.chapterId) return;
     document.cookie = COOKIE_KEY + '=' + encodeURIComponent(cookieVal()) + ';path=/;max-age=3600;SameSite=Lax';
   }
 
   function flushLS() {
-    if (!state.dirty) return;
+    if (!state.dirty || !state.chapterId) return;
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({
+      const drafts = readLS();
+      drafts[state.chapterId] = {
         chapterId: state.chapterId, title: state.title, content: state.content, t: Date.now()
-      }));
+      };
+      localStorage.setItem(LS_KEY, JSON.stringify(drafts));
       last.ls = Date.now();
     } catch (e) { /* 配额满则跳过，IDB 兜底 */ }
   }
@@ -59,23 +63,33 @@
     await window.WStore.updateChapter(state.chapterId, { title: state.title, content: state.content });
     state.dirty = false;
     last.idb = Date.now();
+    lastSavedAt = Date.now();
+  }
+
+  function readLS() {
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      // 兼容旧的单章扁平结构
+      if (parsed && parsed.chapterId) return { [parsed.chapterId]: parsed };
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) { return {}; }
   }
 
   /* 启动回放：cookie 最新 → LS → IDB（IDB 由 app 层加载） */
-  function recover() {
+  function recover(chapterId) {
     // 1) cookie
     const ck = document.cookie.split('; ').find(function (c) { return c.startsWith(COOKIE_KEY + '='); });
     if (ck) {
       try {
         const raw = JSON.parse(decodeURIComponent(ck.split('=')[1]));
-        if (raw.chapterId) return raw;
+        if (raw.chapterId && (!chapterId || raw.chapterId === chapterId)) return raw;
       } catch (e) { /* ignore */ }
     }
-    // 2) localStorage
-    try {
-      const ls = localStorage.getItem(LS_KEY);
-      if (ls) { const raw = JSON.parse(ls); if (raw.chapterId) return raw; }
-    } catch (e) { /* ignore */ }
+    // 2) localStorage（按章取）
+    const drafts = readLS();
+    const ls = chapterId ? drafts[chapterId] : Object.values(drafts)[0];
+    if (ls && ls.chapterId) return ls;
     return null;
   }
 
@@ -84,10 +98,18 @@
     localStorage.removeItem(LS_KEY);
   }
 
-  /* 页面隐藏/退出时尽快落一层 */
-  function flushAll() {
-    flushCookie(); flushLS(); flushIDB();
+  /* 页面隐藏/退出时尽快落一层；返回 Promise 便于关页前 await 关键 IDB 写入 */
+  async function flushAll() {
+    flushCookie();
+    flushLS();
+    await flushIDB();
   }
 
-  window.WAutosave = { set, recover, clear, flushAll, state: function () { return state; } };
+  function hasUnsaved() { return state.dirty; }
+  function savedAt() { return lastSavedAt; }
+
+  window.WAutosave = {
+    set, recover, clear, flushAll, hasUnsaved, savedAt,
+    state: function () { return state; }
+  };
 })();

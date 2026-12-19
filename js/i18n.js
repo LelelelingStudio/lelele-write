@@ -89,6 +89,13 @@
       'privacyNote': '注意：清理浏览器数据、更换设备会删除本机内容，请定期导出 JSON 备份。',
       'nfTitle': '404 - 页面未找到 · 了了了写', 'nfMsg': '页面未找到。',
       'imageAlt': '图片', 'snapshotLabelDefault': '快照',
+      'rename': '改名', 'renameBook': '书稿名称：', 'cycleStatus': '点击切换状态',
+      'delBook': '删除书稿「{n}」？其章节、人物、设定等会一并移除。',
+      'delChapter': '删除章节「{n}」？',
+      'saving': '保存中…', 'savedAt': '已自动保存 · {t}', 'savedLocal': '已存本机',
+      'exportExplain': 'EPUB/TXT/Markdown 是成品，可发给朋友在阅读器看；JSON 是存档备份，用来在本机恢复书稿。',
+      'backupWarn': '内容只存在这台设备浏览器里，换设备或清缓存会删除，请定期导出 JSON 备份。',
+      'onboardingSteps': '① 点左上角「+ 新书稿」→ ② 点「+ 章节」→ ③ 正文写在中间大框里，会自动存本机。',
       'titleDesc': '了了了写 — 本地优先的纯前端写作工具：书稿、人物卡、设定、年表，导出 EPUB。',
       'title': '了了了写 · lelele-write'
     },
@@ -178,6 +185,13 @@
       'privacyNote': 'Clearing browser data or switching devices removes local content. Export a JSON backup regularly.',
       'nfTitle': '404 - Not found · lelele-write', 'nfMsg': 'Page not found.',
       'imageAlt': 'Image', 'snapshotLabelDefault': 'Snapshot',
+      'rename': 'Rename', 'renameBook': 'Book title:', 'cycleStatus': 'Click to cycle status',
+      'delBook': 'Delete book "{n}"? Its chapters, characters and codex will be removed.',
+      'delChapter': 'Delete chapter "{n}"?',
+      'saving': 'Saving…', 'savedAt': 'Auto-saved · {t}', 'savedLocal': 'Saved locally',
+      'exportExplain': 'EPUB/TXT/Markdown are finished files to share with readers; JSON is a backup to restore this book locally.',
+      'backupWarn': 'Content lives only in this browser. Switching devices or clearing data removes it; export a JSON backup regularly.',
+      'onboardingSteps': '① Click "+ New book" top-left → ② Click "+ Chapter" → ③ Write in the middle box; it saves locally automatically.',
       'titleDesc': 'lelele-write — local-first frontend writing tool: books, characters, codex, timeline, EPUB export.',
       'title': 'lelele-write'
     }
@@ -220,5 +234,5 @@
     });
   }
 
-  window.WI18N = { init, t, set, get: function () { return lang; } };
+  window.WI18N = { init, t, set, get: function () { return lang; }, refresh: apply };
 })();

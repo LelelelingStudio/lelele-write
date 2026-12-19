@@ -7,6 +7,7 @@
 
   function statusLabel(k) { return window.WI18N.t('status-' + k) || k; }
   function genreLabel(k) { return window.WI18N.t('genre-' + k) || k; }
+  function stateIsEmpty(opts) { return opts.emptyKey === 'noBook'; }
 
   function render(mount, books, opts) {
     opts = opts || {};
@@ -20,10 +21,18 @@
     });
 
     if (!filtered.length) {
-      mount.appendChild(WUI.el('div', { class: 'empty', text: window.WI18N.t(opts.emptyKey || 'noMatch') }));
+      const empty = WUI.el('div', { class: 'empty' });
+      empty.textContent = window.WI18N.t(opts.emptyKey || 'noMatch');
+      if (stateIsEmpty(opts)) {
+        const steps = WUI.el('div', { class: 'small muted', style: 'margin-top:10px;line-height:1.8' });
+        steps.textContent = window.WI18N.t('onboardingSteps');
+        empty.appendChild(steps);
+      }
+      mount.appendChild(empty);
       return;
     }
 
+    const T = window.WI18N.t;
     const grid = WUI.el('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px' });
     filtered.forEach(function (b) {
       const card = WUI.el('div', { class: 'card book-card', 'data-id': b.id, style: 'cursor:pointer' });
@@ -31,10 +40,18 @@
         style: 'height:84px;border-radius:10px;background:' + (b.coverColor || 'var(--accent)') + ';display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;margin-bottom:8px'
       });
       cover.textContent = (b.title || '?').slice(0, 1);
-      const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || window.WI18N.t('untitled') });
+      const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || T('untitled') });
       const meta = WUI.el('div', { class: 'small muted', text: genreLabel(b.genre) + ' · ' + statusLabel(b.status) });
-      const words = WUI.el('div', { class: 'small muted', text: ((b.meta && b.meta.words) || 0) + ' ' + window.WI18N.t('chars') });
-      card.appendChild(cover); card.appendChild(title); card.appendChild(meta); card.appendChild(words);
+      const words = WUI.el('div', { class: 'small muted', text: ((b.meta && b.meta.words) || 0) + ' ' + T('chars') });
+      const actions = WUI.el('div', { class: 'row', style: 'margin-top:8px;gap:6px' });
+      const rename = WUI.el('button', { class: 'ghost small', text: T('rename') });
+      const del = WUI.el('button', { class: 'danger small', text: T('delete') });
+      const cycle = WUI.el('button', { class: 'ghost small', text: statusLabel(b.status), title: T('cycleStatus') });
+      actions.appendChild(cycle); actions.appendChild(rename); actions.appendChild(del);
+      rename.onclick = function (e) { e.stopPropagation(); opts.onRename && opts.onRename(b.id); };
+      del.onclick = function (e) { e.stopPropagation(); opts.onDelete && opts.onDelete(b.id); };
+      cycle.onclick = function (e) { e.stopPropagation(); opts.onCycleStatus && opts.onCycleStatus(b.id); };
+      card.appendChild(cover); card.appendChild(title); card.appendChild(meta); card.appendChild(words); card.appendChild(actions);
       card.onclick = function () { opts.onOpen && opts.onOpen(b.id); };
       grid.appendChild(card);
     });

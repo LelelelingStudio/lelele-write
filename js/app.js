@@ -57,14 +57,14 @@
   /* ---------- 左栏：书架 + 章树 ---------- */
   function renderBookTree() {
     const tree = $('#book-tree');
-    // 书架搜索 / 筛选条
-    const bar = $('#shelf-bar');
-    if (bar) bar.innerHTML = '';
 
     window.WShelf.render(tree, state.books, {
       query: state.shelfQuery, genre: state.shelfGenre, status: state.shelfStatus,
       emptyKey: state.books.length ? 'noMatch' : 'noBook',
-      onOpen: function (id) { selectBook(id); }
+      onOpen: function (id) { selectBook(id); },
+      onRename: renameBook,
+      onDelete: deleteBook,
+      onCycleStatus: cycleBookStatus
     });
 
     // 当前书的章节树（挂在书架卡片下方）
@@ -87,9 +87,20 @@
       item.className = 'chapter-item' + (state.chapter && state.chapter.id === c.id ? ' active' : '');
       item.draggable = true;
       item.dataset.id = c.id;
-      const stLabel = window.WI18N.t('st-' + (c.status || 'planned'));
-      item.innerHTML = '<span class="drag-handle">⠿</span> ' + c.title +
-        ' <span class="small muted">· ' + stLabel + '</span>';
+      const T = window.WI18N.t;
+      const stLabel = T('st-' + (c.status || 'planned'));
+      const label = document.createElement('span');
+      label.textContent = ' ' + c.title;
+      const st = document.createElement('span');
+      st.className = 'small muted';
+      st.textContent = ' · ' + stLabel;
+      const del = document.createElement('button');
+      del.className = 'ghost small'; del.style.marginLeft = 'auto';
+      del.textContent = T('delete');
+      del.title = T('delChapter');
+      del.onclick = function (e) { e.stopPropagation(); deleteChapter(c.id); };
+      item.innerHTML = '<span class="drag-handle">⠿</span>';
+      item.appendChild(label); item.appendChild(st); item.appendChild(del);
       item.onclick = function () { selectChapter(c.id); };
       item.oncontextmenu = function (e) { e.preventDefault(); cycleChapterStatus(c.id); };
       // 拖拽排序
@@ -122,6 +133,49 @@
     renderBookTree();
   }
 
+  /* ---------- 书稿整理：重命名 / 删除 / 状态循环 ---------- */
+  async function renameBook(id) {
+    const b = state.books.find(function (x) { return x.id === id; });
+    if (!b) return;
+    const title = prompt(window.WI18N.t('renameBook'), b.title || '');
+    if (title == null) return;
+    await S.updateBook(id, { title: title.trim() || b.title });
+    await refreshBooks();
+  }
+
+  async function deleteBook(id) {
+    const b = state.books.find(function (x) { return x.id === id; });
+    if (!b) return;
+    if (!window.WUI.confirm(window.WI18N.t('delBook').replace('{n}', b.title || '?'))) return;
+    await S.deleteBook(id);
+    if (state.book && state.book.id === id) { state.book = null; state.chapter = null; state.chapters = []; }
+    await refreshBooks();
+    renderSidePanels();
+  }
+
+  async function cycleBookStatus(id) {
+    const order = ['writing', 'drafting', 'editing', 'done', 'archived'];
+    const b = state.books.find(function (x) { return x.id === id; });
+    if (!b) return;
+    const next = order[(order.indexOf(b.status) + 1) % order.length];
+    await S.updateBook(id, { status: next });
+    b.status = next;
+    renderBookTree();
+  }
+
+  async function deleteChapter(id) {
+    const c = state.chapters.find(function (x) { return x.id === id; });
+    if (!c) return;
+    if (!window.WUI.confirm(window.WI18N.t('delChapter').replace('{n}', c.title || '?'))) return;
+    await S.deleteChapter(id);
+    if (state.chapter && state.chapter.id === id) state.chapter = null;
+    state.chapters = state.chapters.filter(function (x) { return x.id !== id; });
+    await refreshBooks();
+    renderBookTree();
+    renderChapter();
+    renderSidePanels();
+  }
+
   async function reorderChapters(fromId, toId) {
     if (!fromId || fromId === toId) return;
     const order = state.chapters.slice();
@@ -140,8 +194,8 @@
   async function selectChapter(id) {
     await flushSave();
     state.chapter = await S.getChapter(id);
-    // 启动/切章时回放 cookie→LS 草稿，若比 IDB 新则回填
-    const draft = window.WAutosave.recover();
+    // 启动/切章时回放 cookie→LS 草稿，若比 IDB 新则回填（按当前章取）
+    const draft = window.WAutosave.recover(state.chapter.id);
     if (draft && draft.chapterId === state.chapter.id) {
       const idbWords = (state.chapter.content || '').length;
       if ((draft.content || '').length > idbWords) {
@@ -173,54 +227,73 @@
   }
 
   function bindUI() {
+    // 安全绑定：单个控件缺失不致中断整批监听
+    const on = function (sel, evt, fn) {
+      const el = $(sel);
+      if (el) el.addEventListener(evt, fn);
+    };
+    const click = function (sel, fn) {
+      const el = $(sel);
+      if (el) el.onclick = fn;
+    };
+
     // 三层定时保存：输入即写 autosave 缓冲；cookie 1s / LS 1min / IDB 10min
-    $('#editor').addEventListener('input', function () {
+    on('#editor', 'input', function () {
       // 撤销栈：修改前记录旧值（仅在内容真正变化时）
       if (state.chapter && state.chapter.id) {
         window.WHistory.push(state.chapter.id, { title: state.chapter.title, content: state.chapter.content });
       }
       state.dirty = true;
       pushDraft();
+      updateSaveState();
       clearTimeout(state.saveTimer);
       state.saveTimer = setTimeout(flushSave, 800);
     });
-    $('#chapter-title').addEventListener('input', function () {
+    on('#chapter-title', 'input', function () {
       state.dirty = true;
       pushDraft();
+      updateSaveState();
       clearTimeout(state.saveTimer);
       state.saveTimer = setTimeout(flushSave, 800);
     });
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) window.WAutosave.flushAll();
     });
-    window.addEventListener('beforeunload', function () {
-      window.WAutosave.flushAll();
+    window.addEventListener('beforeunload', function (e) {
+      const pending = window.WAutosave.flushAll();
+      if (pending && typeof pending.then === 'function') pending.catch(function () {});
+      // 有未保存改动时触发浏览器挽留提示
+      if (state.dirty || window.WAutosave.hasUnsaved()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
     });
 
     // 新建书
-    $('#btn-new-book').onclick = newBook;
+    click('#btn-new-book', newBook);
     // 章节操作
-    $('#btn-add-chapter').onclick = function () { addChapter(); };
-    $('#btn-snapshot').onclick = saveSnapshot;
+    click('#btn-add-chapter', function () { addChapter(); });
+    click('#btn-snapshot', saveSnapshot);
     // 导出
-    $('#btn-export-epub').onclick = exportEpub;
-    $('#btn-export-txt').onclick = function () { window.WExport.exportTxt(state.book.id); };
-    $('#btn-export-md').onclick = function () { window.WExport.exportMarkdown(state.book.id); };
-    $('#btn-export-json').onclick = function () { window.WExport.exportJson(state.book.id); };
+    click('#btn-export-epub', exportEpub);
+    click('#btn-export-txt', function () { window.WExport.exportTxt(state.book.id); });
+    click('#btn-export-md', function () { window.WExport.exportMarkdown(state.book.id); });
+    click('#btn-export-json', function () { window.WExport.exportJson(state.book.id); });
     // 导入
-    $('#file-import').onchange = importFile;
-    // 一致性比对
-    $('#btn-scan').onclick = runScan;
+    on('#file-import', 'change', importFile);
+    // 一致性比对（右栏 #btn-scan2；左栏 #btn-scan 若存在同样绑定）
+    click('#btn-scan2', runScan);
+    click('#btn-scan', runScan);
     // 文体模板
-    $('#template-select').onchange = applyTemplate;
+    on('#template-select', 'change', applyTemplate);
     // EPUB 预览
-    $('#btn-preview').onclick = openPreview;
+    click('#btn-preview', openPreview);
     // 在了了了读打开（MVP：跳转到 read 导入页，用户上传刚导出的 EPUB）
-    $('#btn-open-read').onclick = openInRead;
+    click('#btn-open-read', openInRead);
     // 沉浸模式
-    $('#btn-focus').onclick = function () { $('#editor-pane').classList.toggle('fullscreen'); };
+    click('#btn-focus', function () { $('#editor-pane').classList.toggle('fullscreen'); });
     // 主题
-    $('#btn-theme').onclick = toggleTheme;
+    click('#btn-theme', toggleTheme);
   }
 
   function pushDraft() {
@@ -236,6 +309,7 @@
     });
     state.chapter = await S.getChapter(state.chapter.id);
     state.dirty = false;
+    updateSaveState();
     renderStats();
   }
 
@@ -243,11 +317,17 @@
     const T = window.WI18N.t;
     const title = prompt(T('newBookTitle'), 'My book');
     if (!title) return;
-    const genre = prompt(T('newBookGenre'), 'memoir');
+    const genres = ['memoir', 'narrative', 'scifi', 'expository', 'other'];
+    const options = genres.map(function (g, i) { return (i + 1) + '. ' + T('genre-' + g); }).join('\n');
+    const genreIdx = prompt(T('newBookGenre') + '\n' + options, '1');
+    let genre = 'memoir';
+    const n = parseInt(genreIdx, 10);
+    if (n >= 1 && n <= genres.length) genre = genres[n - 1];
+    else if (genres.indexOf(genreIdx) >= 0) genre = genreIdx;
     const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
     const b = await S.createBook({
       title: title,
-      genre: ['memoir', 'narrative', 'scifi', 'expository', 'other'].includes(genre) ? genre : 'other',
+      genre: genre,
       coverColor: colors[Math.floor(Math.random() * colors.length)]
     });
     await S.createChapter(b.id);
@@ -385,16 +465,17 @@
         <div id="scan-result"></div>
       </div>`;
 
-    $('#btn-add-char').onclick = function () { window.WPanels.editCharacter(null); };
-    $('#btn-add-codex').onclick = function () { window.WPanels.editCodex(null); };
-    $('#btn-add-time').onclick = function () { window.WPanels.editTimeline(null); };
-    $('#btn-add-foreshadow').onclick = function () { window.WPanels.editForeshadow(null); };
-    $('#btn-add-fragment').onclick = addFragment;
-    $('#btn-scan2').onclick = runScan;
-    $('#btn-ai-expand').onclick = aiExpand;
-    $('#btn-ai-dialogue').onclick = aiDialogue;
-    $('#btn-ai-interview').onclick = aiInterview;
-    $('#btn-annotate').onclick = annotateSelection;
+    const bind = function (sel, fn) { const el = $(sel); if (el) el.onclick = fn; };
+    bind('#btn-add-char', function () { window.WPanels.editCharacter(null); });
+    bind('#btn-add-codex', function () { window.WPanels.editCodex(null); });
+    bind('#btn-add-time', function () { window.WPanels.editTimeline(null); });
+    bind('#btn-add-foreshadow', function () { window.WPanels.editForeshadow(null); });
+    bind('#btn-add-fragment', addFragment);
+    bind('#btn-scan2', runScan);
+    bind('#btn-ai-expand', aiExpand);
+    bind('#btn-ai-dialogue', aiDialogue);
+    bind('#btn-ai-interview', aiInterview);
+    bind('#btn-annotate', annotateSelection);
     // 书架搜索 / 筛选
     const search = $('#shelf-search');
     if (search) search.oninput = function () { state.shelfQuery = search.value; renderBookTree(); };
@@ -404,8 +485,8 @@
     if (genreSel) genreSel.onchange = function () { state.shelfGenre = genreSel.value; renderBookTree(); };
     if (statusSel) statusSel.onchange = function () { state.shelfStatus = statusSel.value; renderBookTree(); };
     // 撤销 / 重做
-    $('#btn-undo').onclick = undoChapter;
-    $('#btn-redo').onclick = redoChapter;
+    bind('#btn-undo', undoChapter);
+    bind('#btn-redo', redoChapter);
     $('#lang-select').value = window.WI18N.get();
     $('#lang-select').onchange = function () {
       window.WI18N.set(this.value);
@@ -414,6 +495,8 @@
     };
 
     refreshSide();
+    // 右栏动态拼接的 i18n 标题/文案在 innerHTML 后再回填一次
+    if (window.WI18N && window.WI18N.refresh) window.WI18N.refresh();
   }
 
   async function refreshSide() {
@@ -535,6 +618,18 @@
     $('#stat-words').textContent = st.words + ' ' + T('chars');
     $('#stat-chapters').textContent = st.chapters + ' ' + T('chapters');
     $('#stat-min').textContent = T('minutes').replace('{n}', st.minutes);
+    updateSaveState();
+  }
+
+  function updateSaveState() {
+    const el = $('#save-state');
+    if (!el) return;
+    const T = window.WI18N.t;
+    if (state.dirty) { el.textContent = T('saving'); return; }
+    const at = window.WAutosave.savedAt();
+    el.textContent = at
+      ? T('savedAt').replace('{t}', new Date(at).toLocaleTimeString())
+      : T('savedLocal');
   }
 
   /* ---------- PWA ---------- */

@@ -1,9 +1,9 @@
-/* lelele-write / import.js  JSON 备份导入（校验 + 冲突按 updatedAt） */
+/* lelele-write / import.js  JSON 备份导入（校验 + 一律新书落地 + 外键重映射） */
 (function () {
   'use strict';
 
   async function importJson(file, mode) {
-    mode = mode || 'replace'; // replace | skip
+    mode = mode || 'replace'; // 当前统一按新书导入；mode 预留 skip/merge
     const text = await file.text();
     let data;
     try { data = JSON.parse(text); }
@@ -14,32 +14,88 @@
       throw new Error(window.WI18N.t('errNewerBackup'));
     }
 
-    if (mode === 'replace') {
-      // 清空本书相关（这里导入为新书稿：沿用原 id 或新建）
-    }
+    // 一律生成全新书稿与全新 id，避免覆盖本机同 ID 内容
+    const book = await window.WStore.createBook(Object.assign({}, data.book, {
+      id: undefined, coverColor: data.book.coverColor || '#4f6ef7', meta: {}
+    }));
 
-    const book = await window.WStore.createBook(data.book);
-    const idMap = {};
+    const idMap = {};        // 旧章 id → 新章 id
+    const charMap = {};      // 旧人物 id → 新人物 id
+    const codexMap = {};     // 旧设定 id → 新设定 id
 
+    // 章节
     for (const c of data.chapters) {
       const oldId = c.id;
-      const row = await window.WStore.createChapter(book.id, Object.assign({}, c, { id: undefined, bookId: book.id }));
+      const row = await window.WStore.createChapter(book.id, Object.assign({}, c, {
+        id: undefined, bookId: book.id, snapshots: []
+      }));
       idMap[oldId] = row.id;
     }
 
-    const mapList = ['characters', 'codex', 'timeline', 'foreshadows', 'fragments', 'images', 'checkins'];
-    for (const key of mapList) {
-      const rows = data[key] || [];
-      for (const r of rows) {
-        const clean = Object.assign({}, r, { id: undefined, bookId: book.id });
-        await window.WDB.put(storeName(key), clean);
+    // 人物（先建，再回填重映射后的关系）
+    for (const r of (data.characters || [])) {
+      const oldId = r.id;
+      const clean = Object.assign({}, r, { id: undefined, bookId: book.id, relations: [], chapterRefs: [] });
+      const row = await window.WDB.put('characters', clean);
+      charMap[oldId] = row.id;
+    }
+    // 回填人物关系：targetId 重映射到新人物；chapterRefs 重映射到新章
+    for (const r of (data.characters || [])) {
+      const rels = (r.relations || []).map(function (rel) {
+        return Object.assign({}, rel, { targetId: charMap[rel.targetId] || rel.targetId });
+      });
+      const refs = (r.chapterRefs || []).map(function (ref) {
+        return idMap[ref] || ref;
+      });
+      await window.WDB.put('characters', Object.assign({},
+        await window.WDB.get('characters', charMap[r.id]), { relations: rels, chapterRefs: refs }));
+    }
+
+    // 设定百科（先建，再回填 links 重映射）
+    for (const r of (data.codex || [])) {
+      const oldId = r.id;
+      const clean = Object.assign({}, r, { id: undefined, bookId: book.id, links: [] });
+      const row = await window.WDB.put('codex', clean);
+      codexMap[oldId] = row.id;
+    }
+    for (const r of (data.codex || [])) {
+      const links = (r.links || []).map(function (l) {
+        return Object.assign({}, l, { targetId: codexMap[l.targetId] || charMap[l.targetId] || l.targetId });
+      });
+      await window.WDB.put('codex', Object.assign({},
+        await window.WDB.get('codex', codexMap[r.id]), { links: links }));
+    }
+
+    // 年表
+    for (const r of (data.timeline || [])) {
+      await window.WDB.put('timeline', Object.assign({}, r, {
+        id: undefined, bookId: book.id,
+        people: r.people || []
+      }));
+    }
+
+    // 伏笔：埋设/回收章节重映射
+    for (const r of (data.foreshadows || [])) {
+      await window.WDB.put('foreshadows', Object.assign({}, r, {
+        id: undefined, bookId: book.id,
+        plantedChapter: idMap[r.plantedChapter] || null,
+        payoffChapter: idMap[r.payoffChapter] || null
+      }));
+    }
+
+    // 碎片、图片、打卡
+    const rest = ['fragments', 'images', 'checkins'];
+    for (const key of rest) {
+      for (const r of (data[key] || [])) {
+        await window.WDB.put(storeName(key), Object.assign({}, r, { id: undefined, bookId: book.id }));
       }
     }
 
-    // 批注：重映射章节 id
+    // 批注：章节 id 重映射
     for (const n of (data.annotations || [])) {
-      const clean = Object.assign({}, n, { id: undefined, chapterId: idMap[n.chapterId] || n.chapterId });
-      await window.WDB.put('annotations', clean);
+      await window.WDB.put('annotations', Object.assign({}, n, {
+        id: undefined, chapterId: idMap[n.chapterId] || n.chapterId
+      }));
     }
 
     return { book: book, chapters: (data.chapters || []).length };
