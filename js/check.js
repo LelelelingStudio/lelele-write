@@ -17,13 +17,13 @@
       const [chars, codex] = res;
       const terms = [];
       chars.forEach(function (c) {
-        terms.push({ name: c.name, type: '人物', aliases: c.aliases || [], ref: c.id });
+        terms.push({ name: c.name, type: 'character', aliases: c.aliases || [], ref: c.id });
         (c.aliases || []).forEach(function (a) {
-          terms.push({ name: a, type: '人物别名', aliases: [c.name], ref: c.id });
+          terms.push({ name: a, type: 'charAlias', aliases: [c.name], ref: c.id });
         });
       });
       codex.forEach(function (x) {
-        terms.push({ name: x.name, type: '设定', aliases: x.aliases || [], ref: x.id });
+        terms.push({ name: x.name, type: 'codex', aliases: x.aliases || [], ref: x.id });
       });
       return terms.filter(function (t) { return t.name; });
     });

@@ -88,7 +88,7 @@
   async function buildEpub(bookId, opts) {
     opts = opts || {};
     const JSZip = window.JSZip;
-    if (!JSZip) throw new Error('JSZip 未加载');
+    if (!JSZip) throw new Error(window.WI18N.t('errNoZip'));
 
     const book = await window.WStore.getBook(bookId);
     const chapters = await window.WStore.listChapters(bookId);

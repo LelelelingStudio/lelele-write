@@ -2,17 +2,11 @@
 (function () {
   'use strict';
 
-  const GENRES = [
-    ['memoir', '自传/经历'], ['narrative', '记叙文'], ['scifi', '虚构/科幻'],
-    ['expository', '说明文'], ['other', '其他']
-  ];
-  const STATUS = [
-    ['writing', '写作中'], ['drafting', '草稿'], ['editing', '修改中'],
-    ['done', '完结'], ['archived', '归档']
-  ];
+  const GENRES = ['memoir', 'narrative', 'scifi', 'expository', 'other'];
+  const STATUS = ['writing', 'drafting', 'editing', 'done', 'archived'];
 
-  function statusLabel(k) { const h = Object.fromEntries(STATUS); return h[k] || k; }
-  function genreLabel(k) { const h = Object.fromEntries(GENRES); return h[k] || k; }
+  function statusLabel(k) { return window.WI18N.t('status-' + k) || k; }
+  function genreLabel(k) { return window.WI18N.t('genre-' + k) || k; }
 
   function render(mount, books, opts) {
     opts = opts || {};
@@ -26,7 +20,7 @@
     });
 
     if (!filtered.length) {
-      mount.appendChild(WUI.el('div', { class: 'empty', text: opts.empty || '没有匹配的书稿' }));
+      mount.appendChild(WUI.el('div', { class: 'empty', text: window.WI18N.t(opts.emptyKey || 'noMatch') }));
       return;
     }
 
@@ -37,9 +31,9 @@
         style: 'height:84px;border-radius:10px;background:' + (b.coverColor || 'var(--accent)') + ';display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;margin-bottom:8px'
       });
       cover.textContent = (b.title || '?').slice(0, 1);
-      const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || '未命名' });
+      const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || window.WI18N.t('untitled') });
       const meta = WUI.el('div', { class: 'small muted', text: genreLabel(b.genre) + ' · ' + statusLabel(b.status) });
-      const words = WUI.el('div', { class: 'small muted', text: (b.meta && b.meta.words) || 0 + ' 字' });
+      const words = WUI.el('div', { class: 'small muted', text: ((b.meta && b.meta.words) || 0) + ' ' + window.WI18N.t('chars') });
       card.appendChild(cover); card.appendChild(title); card.appendChild(meta); card.appendChild(words);
       card.onclick = function () { opts.onOpen && opts.onOpen(b.id); };
       grid.appendChild(card);

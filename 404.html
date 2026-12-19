@@ -4,12 +4,20 @@
   <meta charset="UTF-8" />
   <title>404 - 页面未找到 · 了了了写</title>
   <link rel="stylesheet" href="css/base.css" />
+  <script src="js/i18n.js"></script>
 </head>
 <body>
   <div class="empty" style="height:100vh">
     <h1>404</h1>
-    <p>页面未找到。</p>
-    <a href="index.html">返回写作台</a>
+    <p id="nf-msg">页面未找到。</p>
+    <a href="index.html" id="nf-back">返回写作台</a>
   </div>
+  <script>
+    window.WI18N.init();
+    const N = window.WI18N.t;
+    document.title = N('nfTitle');
+    document.getElementById('nf-msg').textContent = N('nfMsg');
+    document.getElementById('nf-back').textContent = N('backToWrite');
+  </script>
 </body>
 </html>

@@ -22,7 +22,7 @@
   }
 
   function field(label, input) {
-    const wrap = el('div', { style: 'margin-bottom:8px' });
+    const wrap = el('div', { class: 'ui-field' });
     wrap.appendChild(el('label', { text: label }));
     wrap.appendChild(input);
     return wrap;

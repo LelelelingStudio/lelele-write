@@ -6,6 +6,7 @@
   'use strict';
   const S = window.WStore;
   const UI = window.WUI;
+  const T = function (k) { return window.WI18N.t(k); };
 
   let state = { book: null, chapter: null };
 
@@ -18,27 +19,27 @@
     chars.forEach(function (c) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'row' }, [
-        UI.el('strong', { text: c.name || '未命名' }),
+        UI.el('strong', { text: c.name || T('untitled') }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'ghost small', text: '编辑', onclick: function () { editCharacter(c); } }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: function () { delCharacter(c); } })
+        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editCharacter(c); } }),
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: function () { delCharacter(c); } })
       ]));
       if (c.identity) card.appendChild(UI.el('div', { class: 'small muted', text: c.identity }));
       mount.appendChild(card);
     });
-    if (!chars.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无人物' }));
+    if (!chars.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyChar') }));
   }
 
   function characterForm(seed) {
     const f = seed || {};
     const wrap = UI.el('div');
-    wrap.appendChild(UI.field('姓名', UI.input('text', f.name, '姓名')));
-    wrap.appendChild(UI.field('别名（逗号分隔）', UI.input('text', (f.aliases || []).join('，'), '别名')));
-    wrap.appendChild(UI.field('身份', UI.input('text', f.identity, '身份 / 职业')));
-    wrap.appendChild(UI.field('外貌', UI.input('text', f.appearance, '外形特征')));
-    wrap.appendChild(UI.field('性格', UI.input('text', f.personality, '性格')));
-    wrap.appendChild(UI.field('口头禅', UI.input('text', f.catchphrase, '口头禅')));
-    wrap.appendChild(UI.field('生平简介', UI.textarea(f.bio, '人物背景与经历')));
+    wrap.appendChild(UI.field(T('fName'), UI.input('text', f.name, T('fName'))));
+    wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), T('fAliasPh'))));
+    wrap.appendChild(UI.field(T('fIdentity'), UI.input('text', f.identity, T('fIdentityPh'))));
+    wrap.appendChild(UI.field(T('fAppearance'), UI.input('text', f.appearance, T('fAppearance'))));
+    wrap.appendChild(UI.field(T('fPersonality'), UI.input('text', f.personality, T('fPersonality'))));
+    wrap.appendChild(UI.field(T('fCatchphrase'), UI.input('text', f.catchphrase, T('fCatchphrase'))));
+    wrap.appendChild(UI.field(T('fBio'), UI.textarea(f.bio, T('fBioPh'))));
     return wrap;
   }
 
@@ -57,9 +58,9 @@
 
   function editCharacter(c) {
     const wrap = characterForm(c);
-    const ok = UI.el('button', { class: 'primary', text: '保存' });
-    const cancel = UI.el('button', { class: 'ghost', text: '取消' });
-    const dialog = openDialog('人物卡', [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = openDialog(T('dialogChar'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
       const data = readCharacterForm(wrap);
       if (c.id) await S.updateCharacter(c.id, data);
@@ -70,7 +71,7 @@
   }
 
   async function delCharacter(c) {
-    if (!UI.confirm('删除人物「' + (c.name || '未命名') + '」？')) return;
+    if (!UI.confirm(T('delChar').replace('{n}', c.name || '?'))) return;
     await S.deleteCharacter(c.id); refresh();
   }
 
@@ -78,38 +79,38 @@
   async function renderCodex(mount) {
     mount.innerHTML = '';
     const rows = await S.listCodex(state.book.id);
-    const typeLabel = { place: '地点', faction: '势力', item: '物品', worldrule: '规则' };
+    const typeLabel = { place: T('cxPlace'), faction: T('cxFaction'), item: T('cxItem'), worldrule: T('cxRule') };
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'row' }, [
         UI.el('strong', { text: r.name }),
         UI.el('span', { class: 'small muted', text: typeLabel[r.type] || r.type }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'ghost small', text: '编辑', onclick: function () { editCodex(r); } }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: async function () {
-          if (UI.confirm('删除设定「' + r.name + '」？')) { await S.deleteCodex(r.id); refresh(); }
+        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editCodex(r); } }),
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
+          if (UI.confirm(T('delCodex').replace('{n}', r.name))) { await S.deleteCodex(r.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
     });
-    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无设定' }));
+    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyCodex') }));
   }
 
   function editCodex(seed) {
     const f = seed || {};
     const wrap = UI.el('div');
     const typeSel = UI.el('select');
-    [['place', '地点'], ['faction', '势力'], ['item', '物品'], ['worldrule', '世界规则']].forEach(function (o) {
+    [['place', T('cxPlace')], ['faction', T('cxFaction')], ['item', T('cxItem')], ['worldrule', T('cxRule')]].forEach(function (o) {
       const opt = UI.el('option', { value: o[0], text: o[1] });
       if (f.type === o[0]) opt.selected = true;
       typeSel.appendChild(opt);
     });
-    wrap.appendChild(UI.field('类型', typeSel));
-    wrap.appendChild(UI.field('名称', UI.input('text', f.name, '名称')));
-    wrap.appendChild(UI.field('别名（逗号分隔）', UI.input('text', (f.aliases || []).join('，'), '')));
-    wrap.appendChild(UI.field('内容', UI.textarea(f.content, '设定说明')));
-    const ok = UI.el('button', { class: 'primary', text: '保存' });
-    const dialog = openDialog('设定百科', [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: '取消', onclick: function () { dialog.close(); } })])]);
+    wrap.appendChild(UI.field(T('fType'), typeSel));
+    wrap.appendChild(UI.field(T('fName'), UI.input('text', f.name, T('fName'))));
+    wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), '')));
+    wrap.appendChild(UI.field(T('fContent'), UI.textarea(f.content, T('fContentPh'))));
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const dialog = openDialog(T('dialogCodex'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
       const data = {
         type: typeSel.value, name: wrap.querySelectorAll('input')[0].value.trim(),
@@ -130,33 +131,33 @@
       card.appendChild(UI.el('div', { class: 'row' }, [
         UI.el('strong', { text: (r.year || '?') + ' · ' + r.title }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'ghost small', text: '编辑', onclick: function () { editTimeline(r); } }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: async function () {
-          if (UI.confirm('删除该事件？')) { await S.deleteTimeline(r.id); refresh(); }
+        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editTimeline(r); } }),
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
+          if (UI.confirm(T('delTimeline'))) { await S.deleteTimeline(r.id); refresh(); }
         } })
       ]));
-      if (r.location) card.appendChild(UI.el('div', { class: 'small muted', text: '地点：' + r.location }));
-      if (r.anchor && r.anchor.feeling) card.appendChild(UI.el('div', { class: 'small muted', text: '感受：' + r.anchor.feeling }));
+      if (r.location) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelLocation') + '：' + r.location }));
+      if (r.anchor && r.anchor.feeling) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelFeeling') + '：' + r.anchor.feeling }));
       mount.appendChild(card);
     });
-    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无年表事件' }));
+    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyTimeline') }));
   }
 
   function editTimeline(seed) {
     const f = seed || {};
     const a = f.anchor || {};
     const wrap = UI.el('div');
-    wrap.appendChild(UI.field('年份 / 年龄', UI.input('number', f.year, '如 1998 或 12')));
-    wrap.appendChild(UI.field('事件标题', UI.input('text', f.title, '事件')));
-    wrap.appendChild(UI.field('地点', UI.input('text', f.location, '')));
-    wrap.appendChild(UI.field('在场人物（逗号分隔）', UI.input('text', (f.people || []).join('，'), '')));
-    wrap.appendChild(UI.field('天气', UI.input('text', a.weather, '锚点：天气')));
-    wrap.appendChild(UI.field('场景', UI.input('text', a.scene, '锚点：场景')));
-    wrap.appendChild(UI.field('对话摘录', UI.input('text', a.quote, '锚点：对话')));
-    wrap.appendChild(UI.field('物件', UI.input('text', a.object, '锚点：物件')));
-    wrap.appendChild(UI.field('感受', UI.textarea(a.feeling, '锚点：情绪/感受')));
-    const ok = UI.el('button', { class: 'primary', text: '保存' });
-    const dialog = openDialog('年表 / 锚点', [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: '取消', onclick: function () { dialog.close(); } })])]);
+    wrap.appendChild(UI.field(T('tlYear'), UI.input('number', f.year, T('tlYearPh'))));
+    wrap.appendChild(UI.field(T('tlTitle'), UI.input('text', f.title, T('tlTitle'))));
+    wrap.appendChild(UI.field(T('labelLocation'), UI.input('text', f.location, '')));
+    wrap.appendChild(UI.field(T('tlPeople'), UI.input('text', (f.people || []).join('，'), '')));
+    wrap.appendChild(UI.field(T('tlWeather'), UI.input('text', a.weather, T('anchorWeather'))));
+    wrap.appendChild(UI.field(T('tlScene'), UI.input('text', a.scene, T('anchorScene'))));
+    wrap.appendChild(UI.field(T('tlQuote'), UI.input('text', a.quote, T('anchorQuote'))));
+    wrap.appendChild(UI.field(T('tlObject'), UI.input('text', a.object, T('anchorObject'))));
+    wrap.appendChild(UI.field(T('labelFeeling'), UI.textarea(a.feeling, T('anchorFeeling'))));
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const dialog = openDialog(T('dialogTimeline'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
       const q = wrap.querySelectorAll('input,textarea');
       const data = {
@@ -173,42 +174,42 @@
   async function renderForeshadows(mount) {
     mount.innerHTML = '';
     const rows = await S.listForeshadows(state.book.id);
-    const statusLabel = { open: '未回收', paidOff: '已回收' };
+    const statusLabel = { open: T('fsOpen'), paidOff: T('fsPaid') };
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'row' }, [
         UI.el('strong', { text: r.title }),
         UI.el('span', { class: 'small muted', text: statusLabel[r.status] || r.status }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'ghost small', text: '编辑', onclick: function () { editForeshadow(r); } }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: async function () {
-          if (UI.confirm('删除伏笔？')) { await S.deleteForeshadow(r.id); refresh(); }
+        UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editForeshadow(r); } }),
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
+          if (UI.confirm(T('delForeshadow'))) { await S.deleteForeshadow(r.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
     });
-    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无伏笔' }));
+    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyForeshadow') }));
   }
 
   async function editForeshadow(seed) {
     const f = seed || {};
     const chapters = state.book ? await S.listChapters(state.book.id) : [];
     const wrap = UI.el('div');
-    wrap.appendChild(UI.field('伏笔标题', UI.input('text', f.title, '')));
+    wrap.appendChild(UI.field(T('fsTitle'), UI.input('text', f.title, '')));
     const planted = chapterSelect(chapters, f.plantedChapter);
     const payoff = chapterSelect(chapters, f.payoffChapter);
-    wrap.appendChild(UI.field('埋设章节', planted));
-    wrap.appendChild(UI.field('回收章节', payoff));
+    wrap.appendChild(UI.field(T('fsPlanted'), planted));
+    wrap.appendChild(UI.field(T('fsPayoff'), payoff));
     const status = UI.el('select');
-    [['open', '未回收'], ['paidOff', '已回收']].forEach(function (o) {
+    [['open', T('fsOpen')], ['paidOff', T('fsPaid')]].forEach(function (o) {
       const opt = UI.el('option', { value: o[0], text: o[1] });
       if (f.status === o[0]) opt.selected = true;
       status.appendChild(opt);
     });
-    wrap.appendChild(UI.field('状态', status));
-    wrap.appendChild(UI.field('备注', UI.textarea(f.note, '')));
-    const ok = UI.el('button', { class: 'primary', text: '保存' });
-    const dialog = openDialog('伏笔台账', [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: '取消', onclick: function () { dialog.close(); } })])]);
+    wrap.appendChild(UI.field(T('fStatus'), status));
+    wrap.appendChild(UI.field(T('fNote'), UI.textarea(f.note, '')));
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const dialog = openDialog(T('dialogForeshadow'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
       const data = {
         title: wrap.querySelectorAll('input')[0].value.trim(),
@@ -222,7 +223,7 @@
 
   function chapterSelect(chapters, current) {
     const sel = UI.el('select');
-    sel.appendChild(UI.el('option', { value: '', text: '（未指定）' }));
+    sel.appendChild(UI.el('option', { value: '', text: T('unspecified') }));
     chapters.forEach(function (c) {
       const opt = UI.el('option', { value: c.id, text: c.title });
       if (current === c.id) opt.selected = true;
@@ -239,22 +240,22 @@
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'small', text: r.text }));
       card.appendChild(UI.el('div', { class: 'row', style: 'margin-top:6px' }, [
-        UI.el('button', { class: 'ghost small', text: '写入当前章', onclick: function () { pushFragment(r); } }),
+        UI.el('button', { class: 'ghost small', text: T('pushToChapter'), onclick: function () { pushFragment(r); } }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: async function () {
-          if (UI.confirm('删除碎片？')) { await S.deleteFragment(r.id); refresh(); }
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
+          if (UI.confirm(T('delFragment'))) { await S.deleteFragment(r.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
     });
-    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无灵感碎片' }));
+    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyFragment') }));
   }
 
   async function pushFragment(fragment) {
-    if (!state.chapter) { alert('请先选一章'); return; }
+    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
     const c = await S.getChapter(state.chapter.id);
     await S.updateChapter(c.id, { content: (c.content ? c.content + '\n\n' : '') + fragment.text });
-    window.WApp.notify('碎片已写入当前章');
+    window.WApp.notify(T('fragmentPushed'));
   }
 
   /* ---------- 图片库 ---------- */
@@ -270,24 +271,24 @@
       }
       card.appendChild(UI.el('div', { class: 'small muted', text: img.name }));
       card.appendChild(UI.el('div', { class: 'row', style: 'margin-top:6px' }, [
-        UI.el('button', { class: 'ghost small', text: '插入当前章', onclick: function () { insertImage(img); } }),
+        UI.el('button', { class: 'ghost small', text: T('insertToChapter'), onclick: function () { insertImage(img); } }),
         UI.el('span', { class: 'spacer' }),
-        UI.el('button', { class: 'danger small', text: '删', onclick: async function () {
-          if (UI.confirm('删除图片？')) { await S.deleteImage(img.id); refresh(); }
+        UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
+          if (UI.confirm(T('delImage'))) { await S.deleteImage(img.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
     });
-    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: '暂无图片' }));
+    if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyImage') }));
   }
 
   async function insertImage(img) {
-    if (!state.chapter) { alert('请先选一章'); return; }
+    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
     const editor = document.querySelector('#editor');
-    const md = '\n![图片](' + img.id + ')\n';
+    const md = '\n![' + T('imageAlt') + '](' + img.id + ')\n';
     editor.value = editor.value + md;
     editor.dispatchEvent(new Event('input'));
-    window.WApp.notify('图片标记已插入');
+    window.WApp.notify(T('imageInserted'));
   }
 
   function addImagePicker(mount) {
@@ -306,11 +307,12 @@
 
   /* ---------- 弹窗 ---------- */
   function openDialog(title, children) {
-    const mask = UI.el('div', { style: 'position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px' });
-    const box = UI.el('div', { class: 'card', style: 'width:min(420px,92vw);max-height:80vh;overflow-y:auto;background:var(--bg-panel)' });
+    const mask = UI.el('div', { class: 'modal-mask' });
+    const box = UI.el('div', { class: 'modal-box' });
     box.appendChild(UI.el('h3', { text: title }));
     children.forEach(function (c) { box.appendChild(c); });
     mask.appendChild(box);
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) mask.remove(); });
     document.body.appendChild(mask);
     return { close: function () { mask.remove(); } };
   }

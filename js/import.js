@@ -7,11 +7,11 @@
     const text = await file.text();
     let data;
     try { data = JSON.parse(text); }
-    catch (e) { throw new Error('文件不是有效的 JSON：' + e.message); }
+    catch (e) { throw new Error(window.WI18N.t('errBadJson') + e.message); }
 
-    if (!data.book || !data.chapters) throw new Error('备份结构不完整，缺少 book/chapters');
+    if (!data.book || !data.chapters) throw new Error(window.WI18N.t('errBadBackup'));
     if (data.schemaVersion && data.schemaVersion > window.WDB.SCHEMA_VERSION) {
-      throw new Error('备份版本更新，当前程序无法读取（请先升级）');
+      throw new Error(window.WI18N.t('errNewerBackup'));
     }
 
     if (mode === 'replace') {

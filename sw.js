@@ -1,5 +1,5 @@
 /* lelele-write / sw.js  离线缓存（增强项，注册失败静默降级） */
-const CACHE_NAME = 'lelele-write-v4';
+const CACHE_NAME = 'lelele-write-v5';
 
 const PRECACHE_ASSETS = [
   './', './index.html', './404.html', './epub-preview.html', './privacy.html',

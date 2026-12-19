@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>EPUB 预览 · 了了了写</title>
   <link rel="stylesheet" href="css/base.css" />
+  <script src="js/i18n.js"></script>
   <style>
     .book { max-width: 720px; margin: 30px auto; background: var(--bg-panel); padding: 34px 40px; border-radius: 14px; box-shadow: var(--shadow); }
     .book h1 { font-size: 24px; }
@@ -16,18 +17,23 @@
 </head>
 <body>
   <div class="toolbar">
-    <a href="index.html">← 返回写作台</a>
+    <a href="index.html" id="back-link">← 返回写作台</a>
     <span class="spacer"></span>
     <button id="btn-back" class="ghost">关闭预览</button>
   </div>
   <div class="book" id="preview-book">
-    <div class="empty">在写作台选择书稿后打开 EPUB 预览。</div>
+    <div class="empty" id="preview-empty">在写作台选择书稿后打开 EPUB 预览。</div>
   </div>
 
   <script src="js/db.js"></script>
   <script src="js/store.js"></script>
   <script>
     // 预览从 URL ?book=<id> 读取；无 id 时取第一本书
+    window.WI18N.init();
+    const PT = window.WI18N.t;
+    document.getElementById('back-link').textContent = '← ' + PT('backToWrite');
+    document.getElementById('btn-back').textContent = PT('closePreview');
+    document.getElementById('preview-empty').textContent = PT('previewEmpty');
     (async function () {
       const params = new URLSearchParams(location.search);
       let bookId = params.get('book');

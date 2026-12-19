@@ -4,18 +4,31 @@
   <meta charset="UTF-8" />
   <title>隐私说明 · 了了了写</title>
   <link rel="stylesheet" href="css/base.css" />
+  <script src="js/i18n.js"></script>
 </head>
 <body>
   <div style="max-width:720px;margin:40px auto;padding:0 20px">
-    <h1>隐私说明</h1>
-    <p>了了了写是本地优先的纯前端工具：</p>
+    <h1 id="privacy-title">隐私说明</h1>
+    <p id="privacy-lead">了了了写是本地优先的纯前端工具：</p>
     <ul>
-      <li>书稿、人物卡、设定、图片等内容只保存在本机浏览器（IndexedDB），<strong>不上传到任何服务器</strong>。</li>
-      <li>不注册账号、不采集行为数据、不做远程统计。</li>
-      <li>AI 辅助在未接通前走本地规则；接通后仅按写作场景注入当前章节/人物上下文。</li>
+      <li id="privacy-l1">书稿、人物卡、设定、图片等内容只保存在本机浏览器（IndexedDB），<strong>不上传到任何服务器</strong>。</li>
+      <li id="privacy-l2">不注册账号、不采集行为数据、不做远程统计。</li>
+      <li id="privacy-l3">AI 辅助在未接通前走本地规则；接通后仅按写作场景注入当前章节/人物上下文。</li>
     </ul>
-    <p class="muted">注意：清理浏览器数据、更换设备会删除本机内容，请定期导出 JSON 备份。</p>
-    <a href="index.html">返回写作台</a>
+    <p class="muted" id="privacy-note">注意：清理浏览器数据、更换设备会删除本机内容，请定期导出 JSON 备份。</p>
+    <a href="index.html" id="privacy-back">返回写作台</a>
   </div>
+  <script>
+    window.WI18N.init();
+    const P = window.WI18N.t;
+    document.title = P('privacyTitle');
+    document.getElementById('privacy-title').textContent = P('privacyTitle');
+    document.getElementById('privacy-lead').textContent = P('privacyLead');
+    document.getElementById('privacy-l1').textContent = P('privacyL1');
+    document.getElementById('privacy-l2').textContent = P('privacyL2');
+    document.getElementById('privacy-l3').textContent = P('privacyL3');
+    document.getElementById('privacy-note').textContent = P('privacyNote');
+    document.getElementById('privacy-back').textContent = P('backToWrite');
+  </script>
 </body>
 </html>

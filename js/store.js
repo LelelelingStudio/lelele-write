@@ -10,7 +10,7 @@
   /* ---------- 书 ---------- */
   async function createBook(data) {
     const book = Object.assign({
-      title: '未命名书稿', author: '', genre: 'memoir',
+      title: (window.WI18N && window.WI18N.t('untitledBook')) || '未命名书稿', author: '', genre: 'memoir',
       goalWords: 0, status: 'writing', coverColor: '#4f6ef7',
       meta: {}, chapters: 0
     }, data || {});
@@ -41,8 +41,8 @@
   async function createChapter(bookId, data) {
     const chapters = await listChapters(bookId);
     const chapter = Object.assign({
-      bookId: bookId, volume: 1, title: '新章节', order: chapters.length,
-      content: '', snapshots: []
+      bookId: bookId, volume: 1, title: (window.WI18N && window.WI18N.t('newChapterTitle')) || '新章节', order: chapters.length,
+      content: '', status: 'planned', snapshots: []
     }, data || {});
     return DB.put('chapters', chapter);
   }
@@ -68,7 +68,7 @@
     if (!c) return null;
     c.snapshots = c.snapshots || [];
     c.snapshots.push({
-      id: DB.uid(), label: label || '快照', starred: !!starred,
+      id: DB.uid(), label: label || (window.WI18N && window.WI18N.t('snapshotLabelDefault')) || '快照', starred: !!starred,
       createdAt: Date.now(), content: c.content
     });
     const keep = c.snapshots.filter(function (s) { return s.starred; });

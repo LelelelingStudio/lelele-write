@@ -26,10 +26,10 @@
             resolve({ blob: blob, width: w, height: h, mime: isPng ? 'image/png' : 'image/jpeg', name: file.name });
           }, isPng ? 'image/png' : 'image/jpeg', isPng ? undefined : JPEG_QUALITY);
         };
-        img.onerror = function () { reject(new Error('图片解析失败')); };
+        img.onerror = function () { reject(new Error(window.WI18N.t('errImageParse'))); };
         img.src = reader.result;
       };
-      reader.onerror = function () { reject(new Error('读取文件失败')); };
+      reader.onerror = function () { reject(new Error(window.WI18N.t('errReadFile'))); };
       reader.readAsDataURL(file);
     });
   }

@@ -5,7 +5,7 @@
   function render(mount, characters) {
     mount.innerHTML = '';
     if (!characters.length) {
-      mount.appendChild(WUI.el('div', { class: 'small muted', text: '暂无人物' }));
+      mount.appendChild(WUI.el('div', { class: 'small muted', text: window.WI18N.t('emptyChar') }));
       return;
     }
     const W = mount.clientWidth || 260, H = 220;

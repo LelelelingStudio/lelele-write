@@ -30,7 +30,11 @@
   function applyTemplate(kind) {
     const t = TEMPLATES[kind];
     if (!t) return '';
-    return '【' + t.name + '】\n' + t.outline.map(function (o, i) { return (i + 1) + '. ' + o; }).join('\n') + '\n\n';
+    const T = window.WI18N.t;
+    const nameKey = 'tpl-' + kind;
+    const outlineKey = 'outline-' + kind;
+    const outline = T(outlineKey) || t.outline;
+    return '【' + T(nameKey) + '】\n' + outline.map(function (o, i) { return (i + 1) + '. ' + o; }).join('\n') + '\n\n';
   }
 
   window.WTemplates = { TEMPLATES, CLASSIC, applyTemplate };
