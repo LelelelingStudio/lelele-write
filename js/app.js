@@ -16,7 +16,8 @@
     chapters: [],
     chapter: null,
     saveTimer: null,
-    dirty: false
+    dirty: false,
+    shelfQuery: '', shelfGenre: '', shelfStatus: ''
   };
 
   const $ = function (sel) { return document.querySelector(sel); };
@@ -34,6 +35,11 @@
 
   async function refreshBooks() {
     state.books = await S.listBooks();
+    // 回填每本书字数缓存
+    for (const b of state.books) {
+      const st = await ST.bookStats(b.id);
+      b.meta = Object.assign({}, b.meta, { words: st.words });
+    }
     if (!state.book && state.books.length) await selectBook(state.books[0].id);
     renderBookTree();
   }
@@ -48,43 +54,74 @@
     renderStats();
   }
 
-  /* ---------- 左栏：书 / 章树 ---------- */
+  /* ---------- 左栏：书架 + 章树 ---------- */
   function renderBookTree() {
     const tree = $('#book-tree');
-    tree.innerHTML = '';
-    state.books.forEach(function (b) {
-      const block = document.createElement('div');
-      block.className = 'book-block';
-      const title = document.createElement('div');
-      title.className = 'book-title';
-      title.innerHTML = '<span class="spacer"></span>';
-      const name = document.createElement('span');
-      name.textContent = b.title;
-      name.style.cursor = 'pointer';
-      name.onclick = function () { selectBook(b.id); };
-      title.prepend(name);
-      block.appendChild(title);
+    // 书架搜索 / 筛选条
+    const bar = $('#shelf-bar');
+    if (bar) bar.innerHTML = '';
 
-      const chapters = state.book && state.book.id === b.id ? state.chapters : [];
-      chapters.forEach(function (c) {
-        const item = document.createElement('div');
-        item.className = 'chapter-item' + (state.chapter && state.chapter.id === c.id ? ' active' : '');
-        item.textContent = c.title;
-        item.onclick = function () { selectChapter(c.id); };
-        block.appendChild(item);
-      });
-
-      const addCh = document.createElement('button');
-      addCh.className = 'ghost small';
-      addCh.textContent = '+ 章节';
-      addCh.onclick = function () { addChapter(b.id); };
-      block.appendChild(addCh);
-      tree.appendChild(block);
+    window.WShelf.render(tree, state.books, {
+      query: state.shelfQuery, genre: state.shelfGenre, status: state.shelfStatus,
+      empty: '还没有书稿，先建一本吧。',
+      onOpen: function (id) { selectBook(id); }
     });
 
-    if (!state.books.length) {
-      tree.innerHTML = '<div class="empty">还没有书稿，先建一本吧。</div>';
+    // 当前书的章节树（挂在书架卡片下方）
+    if (state.book) renderChapterTree(tree);
+  }
+
+  function renderChapterTree(mount) {
+    const wrap = document.createElement('div');
+    wrap.className = 'book-block';
+    const head = document.createElement('div');
+    head.className = 'book-title';
+    head.innerHTML = '<span></span><span class="spacer"></span>';
+    const name = document.createElement('span');
+    name.textContent = '📑 ' + (state.book.title || '');
+    head.prepend(name);
+    wrap.appendChild(head);
+
+    state.chapters.forEach(function (c, idx) {
+      const item = document.createElement('div');
+      item.className = 'chapter-item' + (state.chapter && state.chapter.id === c.id ? ' active' : '');
+      item.draggable = true;
+      item.dataset.id = c.id;
+      item.innerHTML = '<span class="drag-handle">⠿</span> ' + c.title;
+      item.onclick = function () { selectChapter(c.id); };
+      // 拖拽排序
+      item.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.id); });
+      item.addEventListener('dragover', function (e) { e.preventDefault(); item.classList.add('drag-over'); });
+      item.addEventListener('dragleave', function () { item.classList.remove('drag-over'); });
+      item.addEventListener('drop', function (e) {
+        e.preventDefault();
+        item.classList.remove('drag-over');
+        reorderChapters(e.dataTransfer.getData('text/plain'), c.id);
+      });
+      wrap.appendChild(item);
+    });
+
+    const addCh = document.createElement('button');
+    addCh.className = 'ghost small';
+    addCh.textContent = '+ 章节';
+    addCh.onclick = function () { addChapter(state.book.id); };
+    wrap.appendChild(addCh);
+    mount.appendChild(wrap);
+  }
+
+  async function reorderChapters(fromId, toId) {
+    if (!fromId || fromId === toId) return;
+    const order = state.chapters.slice();
+    const from = order.findIndex(function (c) { return c.id === fromId; });
+    const to = order.findIndex(function (c) { return c.id === toId; });
+    if (from < 0 || to < 0) return;
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved);
+    for (let i = 0; i < order.length; i++) {
+      await S.updateChapter(order[i].id, { order: i });
     }
+    state.chapters = order;
+    renderBookTree();
   }
 
   async function selectChapter(id) {
@@ -124,6 +161,10 @@
   function bindUI() {
     // 三层定时保存：输入即写 autosave 缓冲；cookie 1s / LS 1min / IDB 10min
     $('#editor').addEventListener('input', function () {
+      // 撤销栈：修改前记录旧值（仅在内容真正变化时）
+      if (state.chapter && state.chapter.id) {
+        window.WHistory.push(state.chapter.id, { title: state.chapter.title, content: state.chapter.content });
+      }
       state.dirty = true;
       pushDraft();
       clearTimeout(state.saveTimer);
@@ -187,7 +228,13 @@
   async function newBook() {
     const title = prompt('书稿名称：', '我的书稿');
     if (!title) return;
-    const b = await S.createBook({ title: title });
+    const genre = prompt('类型（memoir/narrative/scifi/expository/other）：', 'memoir');
+    const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
+    const b = await S.createBook({
+      title: title,
+      genre: ['memoir', 'narrative', 'scifi', 'expository', 'other'].includes(genre) ? genre : 'other',
+      coverColor: colors[Math.floor(Math.random() * colors.length)]
+    });
     await S.createChapter(b.id);
     await refreshBooks();
     selectBook(b.id);
@@ -245,9 +292,12 @@
     if (!state.book) return;
     const report = await window.WCheck.scan(state.book.id);
     const box = $('#scan-result');
-    box.innerHTML = '<h3>词表比对结果</h3>' +
-      '<div class="small muted">仅做未登记词/别名提醒，不做矛盾推理。</div>' +
-      '<p>未登记候选：' + (report.unknown.length || 0) + ' 条；别名对齐：' + (report.aliasHits.length || 0) + ' 条</p>';
+    const unknown = report.unknown.slice(0, 20).map(function (u) {
+      return '<li>「' + u.name + '」· ' + u.chapter + '</li>';
+    }).join('');
+    box.innerHTML = '<div class="small muted">仅做未登记词/别名提醒，不做矛盾推理。</div>' +
+      '<p>未登记候选：' + report.unknown.length + ' 条；别名对齐：' + report.aliasHits.length + ' 条</p>' +
+      (unknown ? '<ul class="small">' + unknown + '</ul>' : '<div class="small muted">暂未发现未登记人名候选</div>');
   }
 
   function toggleTheme() {
@@ -329,6 +379,12 @@
     $('#btn-ai-dialogue').onclick = aiDialogue;
     $('#btn-ai-interview').onclick = aiInterview;
     $('#btn-annotate').onclick = annotateSelection;
+    // 书架搜索
+    const search = $('#shelf-search');
+    if (search) search.oninput = function () { state.shelfQuery = search.value; renderBookTree(); };
+    // 撤销 / 重做
+    $('#btn-undo').onclick = undoChapter;
+    $('#btn-redo').onclick = redoChapter;
     $('#lang-select').value = window.WI18N.get();
     $('#lang-select').onchange = function () {
       window.WI18N.set(this.value);
@@ -398,6 +454,26 @@
     const chars = await S.listCharacters(state.book.id);
     const out = await window.WAI.ask({ kind: 'dialogue', character: chars[0], scene: state.chapter ? state.chapter.title : '' });
     alert(out);
+  }
+
+  function undoChapter() {
+    if (!state.chapter) return;
+    const prev = window.WHistory.undo(state.chapter.id, { title: state.chapter.title, content: $('#editor').value });
+    if (prev) {
+      $('#chapter-title').value = prev.title;
+      $('#editor').value = prev.content;
+      state.dirty = true; pushDraft();
+    }
+  }
+
+  function redoChapter() {
+    if (!state.chapter) return;
+    const next = window.WHistory.redo(state.chapter.id, { title: state.chapter.title, content: $('#editor').value });
+    if (next) {
+      $('#chapter-title').value = next.title;
+      $('#editor').value = next.content;
+      state.dirty = true; pushDraft();
+    }
   }
 
   async function annotateSelection() {

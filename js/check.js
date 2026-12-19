@@ -33,7 +33,7 @@
     const book = await window.WStore.getBook(bookId);
     const chapters = await window.WStore.listChapters(bookId);
     const terms = await knownTerms(book);
-    const report = { unknown: [], aliasHits: [], scannedAt: Date.now() };
+    const report = { unknown: [], aliasHits: [], undefinedNames: [], scannedAt: Date.now() };
 
     for (const c of chapters) {
       const text = c.content || '';

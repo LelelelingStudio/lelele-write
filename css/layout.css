@@ -32,6 +32,9 @@
   min-width: 0;
 }
 .card { margin-bottom: 14px; }
+.book-card:hover { border-color: var(--accent); }
+.chapter-item.drag-over { outline: 1px dashed var(--accent); background: var(--accent-soft); }
+.drag-handle { color: var(--text-soft); cursor: grab; margin-right: 4px; }
 .editor-pane.fullscreen { padding: 40px 18vw; }
 
 /* 目录树 */

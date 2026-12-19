@@ -35,6 +35,9 @@
         <button id="btn-add-chapter" class="ghost" data-i18n="addChapter"></button>
       </div>
       <div class="section-title" data-i18n="tree"></div>
+      <div id="shelf-bar" class="row" style="margin-bottom:10px">
+        <input id="shelf-search" type="search" placeholder="搜索书稿…" style="width:100%" />
+      </div>
       <div id="book-tree"></div>
     </aside>
 
@@ -42,6 +45,8 @@
       <input id="chapter-title" class="editor-title" placeholder="章节标题" />
       <textarea id="editor" placeholder="从这里开始写……"></textarea>
       <div class="row">
+        <button id="btn-undo" class="ghost" title="撤销">↩</button>
+        <button id="btn-redo" class="ghost" title="重做">↪</button>
         <button id="btn-snapshot" class="ghost" data-i18n="snapshot"></button>
         <button id="btn-annotate" class="ghost" data-i18n="annotate"></button>
         <select id="template-select" class="ghost" style="width:auto" data-i18n="template">
@@ -89,6 +94,8 @@
   <script src="js/panels.js"></script>
   <script src="js/graph.js"></script>
   <script src="js/templates.js"></script>
+  <script src="js/bookshelf.js"></script>
+  <script src="js/history.js"></script>
   <script src="js/annotations.js"></script>
   <script src="js/export.js"></script>
   <script src="js/import.js"></script>
