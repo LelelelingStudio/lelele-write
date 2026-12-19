@@ -1,8 +1,8 @@
-/* lelele-write / layout.css  三栏工作台 */
+/* lelele-write / layout.css  三栏工作台（视觉对齐了了了游） */
 .app {
   display: grid;
-  grid-template-columns: 288px minmax(0, 1fr) 320px;
-  grid-template-rows: 58px 1fr;
+  grid-template-columns: 292px minmax(0, 1fr) 324px;
+  grid-template-rows: 60px 1fr;
   height: 100vh;
   gap: 0;
 }
@@ -13,27 +13,27 @@
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 0 20px;
+  padding: 0 22px;
   background: var(--bg-panel);
   border-bottom: 1px solid var(--line);
-  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
-.topbar .brand { font-weight: 700; font-size: 16px; }
+.topbar .brand { font-weight: 700; font-size: 16px; letter-spacing: 0.01em; }
 .stat-bar { display: flex; gap: 18px; color: var(--text-soft); font-size: 13px; }
 
 /* ---- 侧栏 ---- */
 .side {
   overflow-y: auto;
-  padding: 16px 14px;
+  padding: 18px 16px;
   border-right: 1px solid var(--line);
   background: var(--bg-panel);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   scrollbar-width: thin;
 }
 .side.right { border-right: none; border-left: 1px solid var(--line); }
-button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---- 中间编辑区 ---- */
 .editor-pane {
@@ -49,15 +49,16 @@ button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---- 目录树 ---- */
 .book-block { margin-bottom: 18px; }
-.book-title { font-weight: 600; display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
+.book-title { font-weight: 600; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .chapter-item {
-  padding: 8px 10px;
-  border-radius: 9px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
   cursor: pointer;
   color: var(--text-soft);
   display: flex;
   gap: 8px;
   align-items: center;
+  transition: background .15s, color .15s;
 }
 .chapter-item.active, .chapter-item:hover { background: var(--accent-soft); color: var(--text); }
 .chapter-item.active { font-weight: 600; }
@@ -65,17 +66,20 @@ button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 .chapter-item.drag-over { outline: 1px dashed var(--accent); background: var(--accent-soft); }
 .drag-handle { color: var(--text-soft); cursor: grab; margin-right: 4px; }
 
-/* ---- 卡片 ---- */
+/* ---- 卡片：毛玻璃 + 柔和阴影 ---- */
 .card {
   background: var(--bg-panel);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 14px 16px;
-  margin-bottom: 12px;
-  box-shadow: 0 1px 2px rgba(28, 35, 51, 0.04);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+  transition: transform .22s ease, box-shadow .22s ease;
 }
 .card .row { flex-wrap: wrap; gap: 8px; }
-.card h3 { margin: 0 0 8px; font-size: 14px; }
+.card h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; }
 .section-title {
   font-size: 12px;
   letter-spacing: 0.06em;
@@ -115,8 +119,8 @@ button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---- 侧栏折叠态 ---- */
 .side.collapsed { display: none; }
-.app:has(#side-left.collapsed) { grid-template-columns: 0 minmax(0, 1fr) 320px; }
-.app:has(#side-right.collapsed) { grid-template-columns: 288px minmax(0, 1fr) 0; }
+.app:has(#side-left.collapsed) { grid-template-columns: 0 minmax(0, 1fr) 324px; }
+.app:has(#side-right.collapsed) { grid-template-columns: 292px minmax(0, 1fr) 0; }
 .app:has(#side-left.collapsed):has(#side-right.collapsed) { grid-template-columns: minmax(0, 1fr); }
 
 /* ---- 响应式：窄屏折叠为上下 ---- */
@@ -143,10 +147,12 @@ button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
   width: min(420px, 92vw);
   max-height: 80vh; overflow-y: auto;
   background: var(--bg-panel);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 18px 20px;
+  box-shadow: var(--shadow-lg);
+  padding: 20px 22px;
 }
 .modal-box h3 { margin: 0 0 12px; font-size: 15px; }
 
@@ -157,16 +163,29 @@ button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---- 导出抽屉：小按钮 + 展开面板 ---- */
 .export-fab {
-  position: fixed; right: 16px; bottom: 16px; z-index: 90;
-  width: 44px; height: 44px; border-radius: 50%;
-  background: var(--accent); color: #fff; border: none;
-  box-shadow: var(--shadow); font-size: 18px; cursor: pointer;
+  position: fixed; right: 18px; bottom: 18px; z-index: 90;
+  width: 46px; height: 46px; border-radius: 50%;
+  background: var(--primary); color: #fff; border: none;
+  box-shadow: 0 8px 22px rgba(79, 70, 229, 0.35); font-size: 18px; cursor: pointer;
 }
+.export-fab:hover { filter: brightness(1.08); }
 .export-drawer {
-  position: fixed; right: 16px; bottom: 72px; z-index: 91;
-  width: min(320px, calc(100vw - 32px));
+  position: fixed; right: 18px; bottom: 76px; z-index: 91;
+  width: min(320px, calc(100vw - 36px));
 }
 .export-drawer .card { margin-bottom: 0; }
 @media (max-width: 980px) {
   .export-drawer { right: 12px; left: 12px; width: auto; }
 }
+
+/* ---- 书架封面卡片 ---- */
+.book-card {
+  background: var(--bg-panel);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  box-shadow: var(--shadow);
+  transition: transform .22s ease, box-shadow .22s ease;
+}
+.book-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }

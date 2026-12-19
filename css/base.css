@@ -1,69 +1,101 @@
-/* lelele-write / base.css  基础变量与重置 */
+/* lelele-write / base.css  基础变量与重置（视觉对齐了了了游） */
 :root {
-  --bg-page: #f5f7fb;
-  --bg-panel: #ffffff;
+  --bg-page: #f0f4f9;
+  --bg-gradient: linear-gradient(145deg, #f0f4f9 0%, #e8ecf5 100%);
+  --bg-panel: rgba(255, 255, 255, 0.85);
   --bg-sub: #eef1f7;
-  --text: #1c2333;
-  --text-soft: #5b6478;
-  --line: #e2e7f0;
-  --accent: #4f6ef7;
+  --text: #1e293b;
+  --text-soft: #64748b;
+  --line: rgba(148, 163, 184, 0.18);
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
   --accent-soft: #e8edff;
-  --danger: #e5484d;
+  --primary: #4f46e5;
+  --danger: #ef4444;
   --warn: #f5a524;
   --ok: #30a46c;
-  --radius: 12px;
-  --shadow: 0 2px 12px rgba(28, 35, 51, 0.08);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-pill: 30px;
+  --shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
   --editor-font: 17px;
   --editor-lh: 1.9;
+  --font-display: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 
 [data-theme="dark"] {
-  --bg-page: #12151c;
-  --bg-panel: #1b202a;
+  --bg-page: #0f172a;
+  --bg-gradient: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+  --bg-panel: rgba(30, 41, 59, 0.85);
   --bg-sub: #232936;
-  --text: #e8ecf3;
-  --text-soft: #9aa4b8;
-  --line: #2c3341;
-  --accent: #6c86ff;
+  --text: #f8fafc;
+  --text-soft: #94a3b8;
+  --line: rgba(255, 255, 255, 0.08);
+  --accent: #6366f1;
+  --accent-hover: #818cf8;
   --accent-soft: #26304a;
-  --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  --primary: #6366f1;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body {
   margin: 0;
-  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
-  background: var(--bg-page);
+  font-family: var(--font-display);
+  background: var(--bg-gradient);
   color: var(--text);
   font-size: 15px;
   line-height: 1.6;
 }
+
+/* ---- 按钮：胶囊 / 分层 ---- */
 button {
   font: inherit;
   cursor: pointer;
   border: 1px solid var(--line);
   background: var(--bg-panel);
   color: var(--text);
-  border-radius: 9px;
-  padding: 7px 12px;
-  transition: border-color .15s, background .15s, box-shadow .15s;
+  border-radius: var(--radius-sm);
+  padding: 8px 14px;
+  font-weight: 600;
+  transition: border-color .18s ease, background .18s ease, box-shadow .18s ease, transform .12s ease, color .18s ease;
 }
-button:hover { border-color: var(--accent); }
+button:hover { border-color: var(--accent); color: var(--accent); }
 button:active { transform: translateY(1px); }
-button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-button.primary:hover { background: var(--accent); filter: brightness(1.05); }
+button.primary {
+  background: var(--primary);
+  color: #fff;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
+  padding: 8px 18px;
+  box-shadow: 0 4px 14px rgba(79, 70, 229, 0.28);
+}
+button.primary:hover { background: var(--accent-hover); color: #fff; filter: brightness(1.05); }
 button.ghost { background: transparent; }
-button.ghost:hover { background: var(--bg-sub); }
+button.ghost:hover { background: var(--bg-sub); color: var(--text); }
 button.danger { color: var(--danger); border-color: var(--line); }
+button.danger:hover { border-color: var(--danger); background: rgba(239, 68, 68, 0.08); }
+button.small { padding: 6px 12px; font-size: 13px; border-radius: var(--radius-pill); }
+button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
+
+/* ---- 表单 ---- */
 input, textarea, select {
   font: inherit;
   color: var(--text);
   background: var(--bg-panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
   width: 100%;
+  transition: border-color .18s, box-shadow .18s;
+}
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
 }
 textarea { resize: vertical; }
 label { color: var(--text-soft); font-size: 13px; }

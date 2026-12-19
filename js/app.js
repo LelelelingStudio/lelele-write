@@ -783,7 +783,7 @@ async function runScan() {
   function toast(msg) {
     const t = document.createElement('div');
     t.textContent = msg;
-    t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg-panel);padding:10px 16px;border-radius:10px;z-index:99';
+    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);color:#fff;padding:11px 22px;border-radius:30px;font-weight:600;z-index:10005;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,0.25);max-width:88%;text-align:center';
     document.body.appendChild(t);
     setTimeout(function () { t.remove(); }, 2200);
   }

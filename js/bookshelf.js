@@ -51,7 +51,7 @@
     filtered.forEach(function (b) {
       const card = WUI.el('div', { class: 'card book-card', 'data-id': b.id, style: 'cursor:pointer' });
       const cover = WUI.el('div', {
-        style: 'height:84px;border-radius:10px;background:' + (b.coverColor || 'var(--accent)') + ';display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;margin-bottom:8px'
+        style: 'height:84px;border-radius:14px;background:linear-gradient(135deg,' + (b.coverColor || 'var(--accent)') + ',#6366f1);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:22px;margin-bottom:10px'
       });
       cover.textContent = (b.title || '?').slice(0, 1);
       const title = WUI.el('div', { style: 'font-weight:600;word-break:break-all', text: b.title || T('untitled') });
