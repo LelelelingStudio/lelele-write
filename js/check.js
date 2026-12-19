@@ -33,28 +33,42 @@
     const book = await window.WStore.getBook(bookId);
     const chapters = await window.WStore.listChapters(bookId);
     const terms = await knownTerms(book);
-    const report = { unknown: [], aliasHits: [], undefinedNames: [], scannedAt: Date.now() };
+    const report = { unknown: [], aliasHits: [], scannedAt: Date.now() };
 
+    // 已登记主名 + 别名集合（命中即视为已登记）
+    const known = new Set();
+    terms.forEach(function (t) {
+      if (t.name) known.add(t.name);
+      (t.aliases || []).forEach(function (a) { if (a) known.add(a); });
+    });
+
+    // 别名命中：正文用了别名，但整章没出现主名 → 提示可对齐
     for (const c of chapters) {
       const text = c.content || '';
       terms.forEach(function (t) {
-        // 别名命中：正文用了别名但没出现主名 → 提示可对齐
-        if (t.aliases.length && text.includes(t.name) && !text.includes(mainName(t, terms))) {
-          if (text.includes(t.name)) {
-            report.aliasHits.push({ chapter: c.title, term: t.name, type: t.type });
+        if (!t.aliases.length) return;
+        const main = mainName(t, terms);
+        t.aliases.forEach(function (a) {
+          if (a && text.includes(a) && main && !text.includes(main)) {
+            report.aliasHits.push({ chapter: c.title, term: a, type: t.type });
           }
-        }
+        });
       });
     }
 
-    // 未登记词：抽取正文里的中文双/三字短语，与词表比对（粗粒度，仅提醒）
-    const known = new Set(terms.map(function (t) { return t.name; }));
+    // 抽取候选称呼：中文双/四字 + 说/道/问/笑/想；英文称谓（引号内名字、Mr./Ms. 等）
     chapters.forEach(function (c) {
-      const names = (c.content.match(/[一-龥]{2,4}(?=说|道|问|笑|想)/g) || []);
+      const text = c.content || '';
+      const zh = text.match(/[一-龥]{2,4}(?=说|道|问|笑|想|喊|叫|看)/g) || [];
+      const en = text.match(/[A-Z][a-zA-Z]+/g) || [];
+      const quoted = text.match(/[“"]([^”"]{2,20})[”"]/g) || [];
+      const names = zh.concat(en).concat(quoted.map(function (q) { return q.replace(/[“”"]/g, ''); }));
       names.forEach(function (n) {
-        if (!known.has(n) && !report.unknown.find(function (u) { return u.name === n; })) {
-          report.unknown.push({ name: n, chapter: c.title });
-        }
+        n = n.trim();
+        if (!n || n.length < 2) return;
+        if (known.has(n)) return;
+        if (report.unknown.find(function (u) { return u.name === n; })) return;
+        report.unknown.push({ name: n, chapter: c.title });
       });
     });
     return report;

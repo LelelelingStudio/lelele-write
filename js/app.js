@@ -274,6 +274,7 @@
     // 章节操作
     click('#btn-add-chapter', function () { addChapter(); });
     click('#btn-snapshot', saveSnapshot);
+    click('#btn-snapshots', openSnapshots);
     // 导出
     click('#btn-export-epub', exportEpub);
     click('#btn-export-txt', function () { window.WExport.exportTxt(state.book.id); });
@@ -315,24 +316,41 @@
 
   async function newBook() {
     const T = window.WI18N.t;
-    const title = prompt(T('newBookTitle'), 'My book');
-    if (!title) return;
+    const UI = window.WUI;
+    const wrap = UI.el('div');
+    const title = UI.input('text', '', T('newBookTitle'));
+    const author = UI.input('text', '', T('fAuthor'));
+    const goal = UI.input('number', '', T('fGoalWords'));
+    const genreSel = UI.el('select');
     const genres = ['memoir', 'narrative', 'scifi', 'expository', 'other'];
-    const options = genres.map(function (g, i) { return (i + 1) + '. ' + T('genre-' + g); }).join('\n');
-    const genreIdx = prompt(T('newBookGenre') + '\n' + options, '1');
-    let genre = 'memoir';
-    const n = parseInt(genreIdx, 10);
-    if (n >= 1 && n <= genres.length) genre = genres[n - 1];
-    else if (genres.indexOf(genreIdx) >= 0) genre = genreIdx;
-    const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
-    const b = await S.createBook({
-      title: title,
-      genre: genre,
-      coverColor: colors[Math.floor(Math.random() * colors.length)]
+    genres.forEach(function (g, i) {
+      const opt = UI.el('option', { value: g, text: T('genre-' + g) });
+      if (g === 'memoir') opt.selected = true;
+      genreSel.appendChild(opt);
     });
-    await S.createChapter(b.id);
-    await refreshBooks();
-    selectBook(b.id);
+    wrap.appendChild(UI.field(T('newBookTitle'), title));
+    wrap.appendChild(UI.field(T('fAuthor'), author));
+    wrap.appendChild(UI.field(T('fGoalWords'), goal));
+    wrap.appendChild(UI.field(T('newBookGenre'), genreSel));
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('newBook'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
+    ok.onclick = async function () {
+      if (!title.value.trim()) return;
+      const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
+      const b = await S.createBook({
+        title: title.value.trim(),
+        author: author.value.trim(),
+        goalWords: Number(goal.value) || 0,
+        genre: genreSel.value,
+        coverColor: colors[Math.floor(Math.random() * colors.length)]
+      });
+      dialog.close();
+      await S.createChapter(b.id);
+      await refreshBooks();
+      selectBook(b.id);
+    };
+    cancel.onclick = function () { dialog.close(); };
   }
 
   async function saveSnapshot() {
@@ -341,6 +359,45 @@
     const label = prompt(window.WI18N.t('snapshotLabel'), '');
     await S.addSnapshot(state.chapter.id, label, false);
     toast(window.WI18N.t('snapshotSaved'));
+  }
+
+  async function openSnapshots() {
+    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
+    const snaps = await S.listSnapshots(state.chapter.id);
+    const T = window.WI18N.t;
+    const wrap = document.createElement('div');
+    if (!snaps.length) {
+      wrap.appendChild(window.WUI.el('div', { class: 'small muted', text: T('noSnapshots') }));
+    }
+    snaps.slice().reverse().forEach(function (s) {
+      const card = window.WUI.el('div', { class: 'card', style: 'margin-bottom:10px' });
+      const head = window.WUI.el('div', { class: 'row' });
+      const meta = window.WUI.el('div', { class: 'small muted',
+        text: (s.label || '') + ' · ' + new Date(s.createdAt).toLocaleString() + ' · ' + (s.content || '').length + ' ' + T('chars') });
+      const actions = window.WUI.el('div', { class: 'row', style: 'gap:6px' });
+      const view = window.WUI.el('button', { class: 'ghost small', text: T('view') });
+      const restore = window.WUI.el('button', { class: 'ghost small', text: T('restore') });
+      const del = window.WUI.el('button', { class: 'danger small', text: T('delete') });
+      view.onclick = function () { alert(s.content || ''); };
+      restore.onclick = async function () {
+        if (!window.WUI.confirm(T('confirmRestore'))) return;
+        await S.restoreSnapshot(state.chapter.id, s.id);
+        await flushSave();
+        state.chapter = await S.getChapter(state.chapter.id);
+        renderChapter(); renderStats();
+        toast(T('restored')); dialog.close();
+      };
+      del.onclick = async function () {
+        if (!window.WUI.confirm(T('confirmDeleteSnapshot'))) return;
+        await S.deleteSnapshot(state.chapter.id, s.id);
+        dialog.close(); openSnapshots();
+      };
+      actions.appendChild(restore); actions.appendChild(view); actions.appendChild(del);
+      head.appendChild(meta); head.appendChild(actions);
+      card.appendChild(head);
+      wrap.appendChild(card);
+    });
+    const dialog = window.WPanels.openDialog(T('snapshots'), [wrap]);
   }
 
   async function exportEpub() {
@@ -364,10 +421,16 @@
     const kind = $('#template-select').value;
     if (!kind || !state.chapter) return;
     const skeleton = window.WTemplates.applyTemplate(kind);
+    const T = window.WI18N.t;
     const editor = $('#editor');
-    editor.value = skeleton + editor.value;
+    const hasText = (editor.value || '').trim().length > 0;
+    // 模板插入到当前章末尾，不覆盖已有内容；先预览确认
+    const ok = window.WUI.confirm(T('tplConfirm').replace('{n}', kind ? T('tpl-' + kind) : '') +
+      (hasText ? '\n' + T('tplAppend') : ''));
+    if (!ok) { $('#template-select').value = ''; return; }
+    editor.value = (editor.value ? editor.value + '\n\n' : '') + skeleton;
     editor.dispatchEvent(new Event('input'));
-    notify(window.WI18N.t('tplInserted'));
+    notify(T('tplInserted'));
     $('#template-select').value = '';
   }
 
@@ -409,37 +472,37 @@
     const T = window.WI18N.t;
     right.innerHTML = `
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><span class="hint" data-i18n-title="hintCharacters">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-char" data-i18n="add"></button></div>
         <div id="char-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="codex"></h3><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="codex"></h3><span class="hint" data-i18n-title="hintCodex">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-codex" data-i18n="add"></button></div>
         <div id="codex-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="timeline"></h3><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="timeline"></h3><span class="hint" data-i18n-title="hintTimeline">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-time" data-i18n="add"></button></div>
         <div id="timeline-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="foreshadow"></h3><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="foreshadow"></h3><span class="hint" data-i18n-title="hintForeshadow">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-foreshadow" data-i18n="add"></button></div>
         <div id="foreshadow-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="fragments"></h3><span class="spacer"></span>
+        <div class="row"><h3 style="margin:0" data-i18n="fragments"></h3><span class="hint" data-i18n-title="hintFragments">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-fragment" data-i18n="add"></button></div>
         <div id="fragment-list"></div>
       </div>
       <div class="card">
-        <div class="row"><h3 style="margin:0" data-i18n="images"></h3></div>
+        <div class="row"><h3 style="margin:0" data-i18n="images"></h3><span class="hint" data-i18n-title="hintImages">?</span></div>
         <div id="image-list"></div>
         <div id="image-picker"></div>
       </div>
       <div class="card">
-        <h3 data-i18n="graph"></h3>
+        <h3 data-i18n="graph"></h3><span class="hint" data-i18n-title="hintGraph">?</span>
         <div id="graph-list"></div>
       </div>
       <div class="card">
@@ -456,7 +519,7 @@
         </div>
       </div>
       <div class="card">
-        <h3 data-i18n="annotation"></h3>
+        <h3 data-i18n="annotation"></h3><span class="hint" data-i18n-title="hintAnnotation">?</span>
         <div id="annotation-list"></div>
       </div>
       <div class="card">
@@ -517,7 +580,12 @@
 
   async function renderGraph() {
     const chars = await S.listCharacters(state.book.id);
-    window.WGraph.render($('#graph-list'), chars);
+    window.WGraph.render($('#graph-list'), chars, function (c) {
+      // 图谱节点点击：滚动到人物卡并进入编辑
+      const mount = $('#char-list');
+      if (mount) mount.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (window.WPanels && window.WPanels.editCharacter) window.WPanels.editCharacter(c);
+    });
   }
 
   function fillShelfFilters(genreSel, statusSel) {
@@ -557,10 +625,26 @@
   }
 
   async function addFragment() {
-    const text = prompt(window.WI18N.t('fragmentText'));
-    if (!text) return;
-    await S.createFragment(state.book.id, { text: text });
-    refreshSide();
+    const T = window.WI18N.t;
+    const UI = window.WUI;
+    const wrap = UI.el('div');
+    const text = UI.textarea('', T('fragmentText'));
+    const tags = UI.input('text', '', T('fTagsPh'));
+    wrap.appendChild(UI.field(T('fragmentText'), text));
+    wrap.appendChild(UI.field(T('fTags'), tags));
+    const ok = UI.el('button', { class: 'primary', text: T('save') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('fragment'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
+    ok.onclick = async function () {
+      if (!text.value.trim()) return;
+      await S.createFragment(state.book.id, {
+        text: text.value.trim(),
+        tags: tags.value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean)
+      });
+      dialog.close();
+      refreshSide();
+    };
+    cancel.onclick = function () { dialog.close(); };
   }
 
   async function aiExpand() {

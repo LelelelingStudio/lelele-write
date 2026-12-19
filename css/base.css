@@ -68,3 +68,9 @@ a { color: var(--accent); text-decoration: none; }
 .small { font-size: 13px; }
 .row { display: flex; gap: 10px; align-items: center; }
 .spacer { flex: 1; }
+.hint {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 16px; height: 16px; border-radius: 50%; margin-left: 6px;
+  font-size: 11px; color: var(--text-soft); border: 1px solid var(--line);
+  cursor: help;
+}

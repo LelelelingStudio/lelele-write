@@ -34,29 +34,53 @@
     document.getElementById('back-link').textContent = '← ' + PT('backToWrite');
     document.getElementById('btn-back').textContent = PT('closePreview');
     document.getElementById('preview-empty').textContent = PT('previewEmpty');
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
     (async function () {
       const params = new URLSearchParams(location.search);
       let bookId = params.get('book');
+      const root = document.getElementById('preview-book');
       if (!bookId) {
         const books = await WStore.listBooks();
-        if (!books.length) return;
+        if (!books.length) { root.innerHTML = '<div class="empty">' + PT('previewEmpty') + '</div>'; return; }
         bookId = books[0].id;
       }
       const book = await WStore.getBook(bookId);
+      if (!book) { root.innerHTML = '<div class="empty">' + PT('previewNotFound') + '</div>'; return; }
       const chapters = await WStore.listChapters(bookId);
-      const root = document.getElementById('preview-book');
-      root.innerHTML = '<h1>' + (book.title || '') + '</h1>' +
-        (book.author ? '<p class="muted">' + book.author + '</p>' : '');
+      const images = await WStore.listImages(bookId);
+      const imgUrls = images.map(function (img) {
+        return { id: img.id, name: img.name, url: img.blob ? URL.createObjectURL(img.blob) : null };
+      });
+      root.innerHTML = '<h1>' + esc(book.title || '') + '</h1>' +
+        (book.author ? '<p class="muted">' + esc(book.author) + '</p>' : '');
+      if (!chapters.length) root.innerHTML += '<div class="empty">' + PT('emptyChapter') + '</div>';
       chapters.forEach(function (c) {
         const sec = document.createElement('div');
         sec.className = 'chapter';
         const h2 = document.createElement('h2'); h2.textContent = c.title;
         const p = document.createElement('p');
-        p.innerHTML = (c.content || '').replace(/\n/g, '<br/>');
+        // 先按行转义，再把 markdown 图片按 ID 映射回 <img>
+        const html = String(c.content || '').split(/\n/).map(function (line) {
+          let t = esc(line);
+          t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
+            const hit = imgUrls.find(function (x) { return x.id === src || x.name === src; });
+            if (hit && hit.url) return '<img alt="' + esc(alt) + '" src="' + hit.url + '"/>';
+            return '';
+          });
+          return t;
+        }).join('<br/>');
+        p.innerHTML = html;
         sec.appendChild(h2); sec.appendChild(p);
         root.appendChild(sec);
       });
       document.getElementById('btn-back').onclick = function () { location.href = 'index.html'; };
+      // 离开页面释放 objectURL
+      window.addEventListener('pagehide', function () {
+        imgUrls.forEach(function (x) { if (x.url) URL.revokeObjectURL(x.url); });
+      });
     })();
   </script>
 </body>

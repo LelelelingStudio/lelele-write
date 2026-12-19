@@ -9,12 +9,26 @@
   function genreLabel(k) { return window.WI18N.t('genre-' + k) || k; }
   function stateIsEmpty(opts) { return opts.emptyKey === 'noBook'; }
 
-  function render(mount, books, opts) {
+  async function render(mount, books, opts) {
     opts = opts || {};
     mount.innerHTML = '';
     const q = (opts.query || '').trim().toLowerCase();
+    // 预取章节标题，便于按章节名搜索
+    let chapterTitles = {};
+    if (q) {
+      for (const b of books) {
+        try {
+          const chs = await window.WStore.listChapters(b.id);
+          chapterTitles[b.id] = chs.map(function (c) { return c.title || ''; }).join(' ').toLowerCase();
+        } catch (e) { chapterTitles[b.id] = ''; }
+      }
+    }
     const filtered = books.filter(function (b) {
-      if (q && !(b.title || '').toLowerCase().includes(q)) return false;
+      if (q) {
+        const hay = [b.title || '', b.author || '', (b.meta && b.meta.aliases) || '', chapterTitles[b.id] || '']
+          .join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       if (opts.genre && b.genre !== opts.genre) return false;
       if (opts.status && b.status !== opts.status) return false;
       return true;

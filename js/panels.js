@@ -25,22 +25,75 @@
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: function () { delCharacter(c); } })
       ]));
       if (c.identity) card.appendChild(UI.el('div', { class: 'small muted', text: c.identity }));
+      if (c.personality) card.appendChild(UI.el('div', { class: 'small muted', text: c.personality }));
+      if (c.aliases && c.aliases.length) {
+        card.appendChild(UI.el('div', { class: 'small muted', text: T('fAliases') + '：' + c.aliases.join('、') }));
+      }
+      const rels = c.relations || [];
+      if (rels.length) {
+        const names = rels.map(function (r) {
+          const t = chars.find(function (x) { return x.id === r.targetId; });
+          return (t ? t.name : '?') + (r.label ? '（' + r.label + '）' : '');
+        }).join('、');
+        card.appendChild(UI.el('div', { class: 'small muted', text: T('relLabel') + '：' + names }));
+      }
       mount.appendChild(card);
     });
     if (!chars.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyChar') }));
   }
 
-  function characterForm(seed) {
+  async function characterForm(seed) {
     const f = seed || {};
     const wrap = UI.el('div');
     wrap.appendChild(UI.field(T('fName'), UI.input('text', f.name, T('fName'))));
-    wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), T('fAliasPh'))));
+    wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), T('fAliasExample'))));
     wrap.appendChild(UI.field(T('fIdentity'), UI.input('text', f.identity, T('fIdentityPh'))));
     wrap.appendChild(UI.field(T('fAppearance'), UI.input('text', f.appearance, T('fAppearance'))));
     wrap.appendChild(UI.field(T('fPersonality'), UI.input('text', f.personality, T('fPersonality'))));
     wrap.appendChild(UI.field(T('fCatchphrase'), UI.input('text', f.catchphrase, T('fCatchphrase'))));
     wrap.appendChild(UI.field(T('fBio'), UI.textarea(f.bio, T('fBioPh'))));
+
+    // 关系子列表：选已有人物 + 关系描述
+    const all = await S.listCharacters(state.book.id);
+    const others = all.filter(function (x) { return x.id !== f.id; });
+    const relBox = UI.el('div', { class: 'ui-field' });
+    relBox.appendChild(UI.el('label', { text: T('relLabel') }));
+    const relList = UI.el('div', { class: 'rel-list' });
+    (f.relations || []).forEach(function (rel) {
+      relList.appendChild(relRow(others, rel));
+    });
+    const addRel = UI.el('button', { class: 'ghost small', text: '+ ' + T('relAdd') });
+    addRel.onclick = function () { relList.appendChild(relRow(others, null)); };
+    relBox.appendChild(relList); relBox.appendChild(addRel);
+    wrap.appendChild(relBox);
     return wrap;
+  }
+
+  function relRow(others, rel) {
+    const row = UI.el('div', { class: 'row', style: 'margin-bottom:6px;gap:6px;flex-wrap:wrap' });
+    const sel = UI.el('select');
+    sel.appendChild(UI.el('option', { value: '', text: T('unspecified') }));
+    others.forEach(function (o) {
+      const opt = UI.el('option', { value: o.id, text: o.name || T('untitled') });
+      if (rel && rel.targetId === o.id) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    const desc = UI.input('text', rel ? rel.label || '' : '', T('relDescPh'));
+    desc.style.flex = '1 1 90px';
+    const del = UI.el('button', { class: 'danger small', text: T('delete') });
+    del.onclick = function () { row.remove(); };
+    row.appendChild(sel); row.appendChild(desc); row.appendChild(del);
+    return row;
+  }
+
+  function readRelations(wrap) {
+    const rels = [];
+    wrap.querySelectorAll('.rel-list .row').forEach(function (row) {
+      const sel = row.querySelector('select');
+      const desc = row.querySelector('input');
+      if (sel && sel.value) rels.push({ targetId: sel.value, label: desc ? desc.value.trim() : '' });
+    });
+    return rels;
   }
 
   function readCharacterForm(wrap) {
@@ -52,12 +105,13 @@
       appearance: inputs[3].value.trim(),
       personality: inputs[4].value.trim(),
       catchphrase: inputs[5].value.trim(),
-      bio: inputs[6].value.trim()
+      bio: inputs[6].value.trim(),
+      relations: readRelations(wrap)
     };
   }
 
-  function editCharacter(c) {
-    const wrap = characterForm(c);
+  async function editCharacter(c) {
+    const wrap = await characterForm(c);
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
     const dialog = openDialog(T('dialogChar'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
@@ -148,6 +202,7 @@
     const a = f.anchor || {};
     const wrap = UI.el('div');
     wrap.appendChild(UI.field(T('tlYear'), UI.input('number', f.year, T('tlYearPh'))));
+    wrap.appendChild(UI.el('div', { class: 'small muted', style: 'margin-bottom:10px', text: T('tlYearNote') }));
     wrap.appendChild(UI.field(T('tlTitle'), UI.input('text', f.title, T('tlTitle'))));
     wrap.appendChild(UI.field(T('labelLocation'), UI.input('text', f.location, '')));
     wrap.appendChild(UI.field(T('tlPeople'), UI.input('text', (f.people || []).join('，'), '')));
@@ -174,6 +229,8 @@
   async function renderForeshadows(mount) {
     mount.innerHTML = '';
     const rows = await S.listForeshadows(state.book.id);
+    const chapters = state.book ? await S.listChapters(state.book.id) : [];
+    const chTitle = function (id) { const c = chapters.find(function (x) { return x.id === id; }); return c ? c.title : ''; };
     const statusLabel = { open: T('fsOpen'), paidOff: T('fsPaid') };
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
@@ -186,6 +243,8 @@
           if (UI.confirm(T('delForeshadow'))) { await S.deleteForeshadow(r.id); refresh(); }
         } })
       ]));
+      if (r.plantedChapter) card.appendChild(UI.el('div', { class: 'small muted', text: T('fsPlanted') + '：' + chTitle(r.plantedChapter) }));
+      if (r.payoffChapter) card.appendChild(UI.el('div', { class: 'small muted', text: T('fsPayoff') + '：' + chTitle(r.payoffChapter) }));
       mount.appendChild(card);
     });
     if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyForeshadow') }));
@@ -239,6 +298,7 @@
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'small', text: r.text }));
+      if (r.tags && r.tags.length) card.appendChild(UI.el('div', { class: 'small muted', text: '# ' + r.tags.join('  #') }));
       card.appendChild(UI.el('div', { class: 'row', style: 'margin-top:6px' }, [
         UI.el('button', { class: 'ghost small', text: T('pushToChapter'), onclick: function () { pushFragment(r); } }),
         UI.el('span', { class: 'spacer' }),
@@ -261,11 +321,15 @@
   /* ---------- 图片库 ---------- */
   async function renderImages(mount) {
     mount.innerHTML = '';
+    // 重渲染前释放上一轮创建的 objectURL，避免内存泄漏
+    (mount._urls || []).forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+    mount._urls = [];
     const rows = await S.listImages(state.book.id);
     rows.forEach(function (img) {
       const card = UI.el('div', { class: 'card' });
       const url = window.WImages.objectUrl(img);
       if (url) {
+        mount._urls.push(url);
         const im = UI.el('img', { src: url, style: 'max-width:100%;border-radius:8px' });
         card.appendChild(im);
       }

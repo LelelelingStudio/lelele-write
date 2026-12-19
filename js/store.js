@@ -78,6 +78,35 @@
     return DB.put('chapters', c);
   }
 
+  /* 快照：查看历史、恢复、删除单条 */
+  async function listSnapshots(chapterId) {
+    const c = await DB.get('chapters', chapterId);
+    return (c && c.snapshots) || [];
+  }
+
+  async function restoreSnapshot(chapterId, snapshotId) {
+    const c = await DB.get('chapters', chapterId);
+    if (!c) return null;
+    const snap = (c.snapshots || []).find(function (s) { return s.id === snapshotId; });
+    if (!snap) return null;
+    // 恢复前先把当前正文存一个快照，便于回退
+    c.snapshots = c.snapshots || [];
+    c.snapshots.push({
+      id: DB.uid(), label: (window.WI18N && window.WI18N.t('snapshotBeforeRestore')) || '恢复前',
+      starred: false, createdAt: Date.now(), content: c.content
+    });
+    c.content = snap.content;
+    c.title = snap.title || c.title;
+    return DB.put('chapters', c);
+  }
+
+  async function deleteSnapshot(chapterId, snapshotId) {
+    const c = await DB.get('chapters', chapterId);
+    if (!c) return null;
+    c.snapshots = (c.snapshots || []).filter(function (s) { return s.id !== snapshotId; });
+    return DB.put('chapters', c);
+  }
+
   /* ---------- 人物 ---------- */
   async function listCharacters(bookId) { return DB.list('characters', 'bookId', bookId); }
   async function createCharacter(bookId, data) {
@@ -206,6 +235,12 @@
     }, data || {});
     return DB.put('annotations', row);
   }
+  async function updateAnnotation(id, patch) {
+    const a = await DB.get('annotations', id);
+    if (!a) return null;
+    Object.assign(a, patch);
+    return DB.put('annotations', a);
+  }
   async function deleteAnnotation(id) { return DB.del('annotations', id); }
 
   /* ---------- 打卡 ---------- */
@@ -220,13 +255,14 @@
   window.WStore = {
     createBook, listBooks, getBook, updateBook, deleteBook,
     listChapters, createChapter, getChapter, updateChapter, deleteChapter, addSnapshot,
+    listSnapshots, restoreSnapshot, deleteSnapshot,
     listCharacters, createCharacter, getCharacter, updateCharacter, deleteCharacter,
     listCodex, createCodex, getCodex, updateCodex, deleteCodex,
     listTimeline, createTimeline, getTimeline, updateTimeline, deleteTimeline,
     listForeshadows, createForeshadow, updateForeshadow, deleteForeshadow,
     listFragments, createFragment, updateFragment, deleteFragment,
     listImages, createImage, getImage, deleteImage,
-    listAnnotations, createAnnotation, deleteAnnotation,
+    listAnnotations, createAnnotation, updateAnnotation, deleteAnnotation,
     listCheckins, addCheckin
   };
 })();

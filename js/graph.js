@@ -2,10 +2,10 @@
 (function () {
   'use strict';
 
-  function render(mount, characters) {
+  function render(mount, characters, onSelect) {
     mount.innerHTML = '';
     if (!characters.length) {
-      mount.appendChild(WUI.el('div', { class: 'small muted', text: window.WI18N.t('emptyChar') }));
+      mount.appendChild(WUI.el('div', { class: 'small muted', text: window.WI18N.t('graphEmpty') }));
       return;
     }
     const W = mount.clientWidth || 260, H = 220;
@@ -34,6 +34,7 @@
 
     nodes.forEach(function (node) {
       const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.style.cursor = 'pointer';
       const circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
       circle.setAttribute('cx', node.x); circle.setAttribute('cy', node.y); circle.setAttribute('r', 22);
       circle.setAttribute('fill', 'var(--accent-soft)'); circle.setAttribute('stroke', 'var(--accent)');
@@ -42,6 +43,7 @@
       text.setAttribute('text-anchor', 'middle'); text.setAttribute('font-size', '11');
       text.textContent = (node.c.name || '?').slice(0, 4);
       g.appendChild(circle); g.appendChild(text);
+      g.addEventListener('click', function () { if (onSelect) onSelect(node.c); });
       svg.appendChild(g);
     });
     mount.appendChild(svg);

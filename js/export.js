@@ -104,6 +104,8 @@
 
     const oebps = zip.folder('OEBPS');
     const imgFolder = oebps.folder('images');
+    // 每张图片在 OPF manifest 中的条目（延迟生成）
+    const imgManifest = [];
 
     // 图片映射：仅纳入未超限的图
     const imgMap = {};
@@ -112,10 +114,12 @@
       if (!img.blob) continue;
       if (img.blob.size > IMG_MAX_BYTES) continue;
       if (img.blob.size > imgBudget) continue;
-      const ext = img.mime === 'image/png' ? 'png' : 'jpg';
+      const ext = img.mime === 'image/png' ? 'png' : (img.mime === 'image/svg+xml' ? 'svg' : 'jpg');
       const name = 'img-' + img.id + '.' + ext;
       imgFolder.file(name, img.blob);
       imgMap[img.id] = 'images/' + name;
+      imgManifest.push('<item id="img' + img.id + '" href="images/' + name +
+        '" media-type="' + (img.mime || 'image/jpeg') + '"/>');
       imgBudget -= img.blob.size;
     }
 
@@ -123,21 +127,31 @@
       'img{max-width:100%;height:auto;} h1{font-size:1.4em;}';
     oebps.file('style.css', css);
 
+    // 正文转 HTML：先按行切分，逐行转义，再处理行内标记，最后插图
+    function inlineMd(line) {
+      let t = esc(line);
+      t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      t = t.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+      t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
+        const hit = images.find(function (x) { return x.id === src || x.name === src; });
+        if (hit && imgMap[hit.id]) return '<img alt="' + esc(alt) + '" src="' + imgMap[hit.id] + '"/>';
+        return '';
+      });
+      return t;
+    }
+
     // 章节 XHTML
     const chapterFiles = chapters.map(function (c, i) {
-      const body = c.content
-        .replace(/\n/g, '<br/>')
-        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
-          // 支持 markdown 图片按 imageId 映射
-          const hit = images.find(function (x) { return x.id === src || x.name === src; });
-          if (hit && imgMap[hit.id]) return '<img alt="' + esc(alt) + '" src="' + imgMap[hit.id] + '"/>';
-          return '';
-        });
+      const paragraphs = String(c.content || '').split(/\n{2,}|\n/).map(function (p) {
+        const t = p.trim();
+        return t ? '<p>' + inlineMd(t) + '</p>' : '';
+      }).filter(Boolean).join('\n');
+      const lang = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
       const xhtml =
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
-        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh">\n' +
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + lang + '">\n' +
         '<head><title>' + esc(c.title) + '</title><link rel="stylesheet" href="style.css"/></head>\n' +
-        '<body><h1>' + esc(c.title) + '</h1><p>' + body + '</p></body></html>';
+        '<body><h1>' + esc(c.title) + '</h1>\n' + paragraphs + '\n</body></html>';
       const fname = 'chapter-' + (i + 1) + '.xhtml';
       oebps.file(fname, xhtml);
       return { id: 'ch' + (i + 1), fname: fname, title: c.title };
@@ -151,6 +165,17 @@
     const spine = chapterFiles.map(function (f) {
       return '<itemref idref="' + f.id + '"/>';
     }).join('\n');
+    const bookLang = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
+    // 目录导航文档（EPUB3 nav）
+    const navLinks = chapterFiles.map(function (f, i) {
+      return '<li><a href="' + f.fname + '">' + esc(f.title) + '</a></li>';
+    }).join('\n');
+    oebps.file('nav.xhtml',
+      '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n' +
+      '<head><title>' + esc(book.title) + '</title></head>\n' +
+      '<body><nav epub:type="toc"><ol>\n' + navLinks + '\n</ol></nav></body></html>');
+
     const opf =
       '<?xml version="1.0" encoding="UTF-8"?>\n' +
       '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">\n' +
@@ -158,10 +183,15 @@
       '    <dc:identifier id="bookid">urn:lelele-write:' + esc(book.id) + '</dc:identifier>\n' +
       '    <dc:title>' + esc(book.title) + '</dc:title>\n' +
       '    <dc:creator>' + esc(book.author || 'Leleleling Studio') + '</dc:creator>\n' +
-      '    <dc:language>zh</dc:language>\n' +
+      '    <dc:language>' + bookLang + '</dc:language>\n' +
       '    <meta property="dcterms:modified">' + nowIso + '</meta>\n' +
       '  </metadata>\n' +
-      '  <manifest>\n' + manifest + '\n    <item id="css" href="style.css" media-type="text/css"/>\n  </manifest>\n' +
+      '  <manifest>\n' + manifest + '\n' +
+      '    <item id="css" href="style.css" media-type="text/css"/>\n' +
+      '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>\n' +
+      '    <item id="toc" href="toc.ncx" media-type="application/x-dtbncx+xml"/>\n' +
+      imgManifest.join('\n') + '\n' +
+      '  </manifest>\n' +
       '  <spine>' + spine + '</spine>\n' +
       '</package>';
     oebps.file('content.opf', opf);
