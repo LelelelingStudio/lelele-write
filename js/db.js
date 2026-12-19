@@ -6,7 +6,7 @@
  *       checkins / settings
  * 规则:
  *  - 每条记录带 schemaVersion、createdAt、updatedAt
- *  - 删除走软删除(trashedAt)，进回收站，可恢复
+ *  - 删除当前一律硬删（hardDelete），不留不可见的软删孤儿记录；del/restore 仅保留备用
  *  - 外键统一 {targetId, targetType}，删除主条目时级联清理
  * ========================================================= */
 (function () {
@@ -137,26 +137,27 @@
    * 删一本书 / 一章时，清掉挂在它下面的从属记录。
    */
   async function cascadeDeleteBook(bookId) {
-    const related = [
-      ['chapters', 'bookId'], ['characters', 'bookId'], ['codex', 'bookId'],
-      ['timeline', 'bookId'], ['foreshadows', 'bookId'], ['fragments', 'bookId'],
-      ['images', 'bookId'], ['checkins', 'bookId']
-    ];
-    for (const [store, field] of related) {
-      const rows = await list(store, field, bookId);
-      for (const r of rows) await del(store, r.id);
-    }
-    // 章节批注随章节走
+    // 先取章节，硬删其批注；其余从属一并硬删，不留不可见的软删孤儿记录
     const chapters = await list('chapters', 'bookId', bookId);
     for (const ch of chapters) {
       const notes = await list('annotations', 'chapterId', ch.id);
-      for (const n of notes) await del('annotations', n.id);
+      for (const n of notes) await hardDelete('annotations', n.id);
     }
+    const related = [
+      ['chapters', 'bookId'], ['characters', 'bookId'], ['codex', 'bookId'],
+      ['timeline', 'bookId'], ['foreshadows', 'bookId'], ['fragments', 'bookId'],
+      ['checkins', 'bookId']
+    ];
+    for (const [store, field] of related) {
+      const rows = await list(store, field, bookId);
+      for (const r of rows) await hardDelete(store, r.id);
+    }
+    // 图片本体作为素材保留，不随书删除
   }
 
   async function cascadeDeleteChapter(chapterId) {
     const notes = await list('annotations', 'chapterId', chapterId);
-    for (const n of notes) await del('annotations', n.id);
+    for (const n of notes) await hardDelete('annotations', n.id);
 
     // 伏笔：指向被删章的埋设/回收字段置空
     const foreshadows = await listAll('foreshadows');

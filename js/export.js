@@ -14,6 +14,7 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
   }
+  function PT(k) { return window.WI18N && window.WI18N.t(k); }
 
   function download(blob, filename) {
     const url = URL.createObjectURL(blob);
@@ -66,6 +67,106 @@
     return book;
   }
 
+  /* ---------- 附录资料收集 ---------- */
+  async function collectAppendix(bookId) {
+    const [characters, codex, timeline, foreshadows, fragments] = await Promise.all([
+      window.WStore.listCharacters(bookId), window.WStore.listCodex(bookId),
+      window.WStore.listTimeline(bookId), window.WStore.listForeshadows(bookId),
+      window.WStore.listFragments(bookId)
+    ]);
+    return { characters, codex, timeline, foreshadows, fragments };
+  }
+
+  const CODEX_TYPE = { place: 'cxPlace', faction: 'cxFaction', item: 'cxItem', worldrule: 'cxRule' };
+  const FS_STATUS = { open: 'fsOpen', paidOff: 'fsPaid' };
+
+  // HTML 附录（EPUB）；无资料返回 null
+  function appendixHtml(a) {
+    const parts = [];
+    if (a.characters && a.characters.length) {
+      parts.push('<h2>' + esc(PT('appCharacters')) + '</h2>');
+      parts.push(a.characters.map(function (c) {
+        const head = esc(c.name || PT('untitled')) + (c.aliases && c.aliases.length ? '（' + esc(c.aliases.join('、')) + '）' : '');
+        const lines = [c.identity, c.personality, c.appearance, c.catchphrase].filter(Boolean).map(esc).join(' · ');
+        let html = '<div class="app-entry"><h4>' + head + '</h4>';
+        if (lines) html += '<p>' + lines + '</p>';
+        if (c.bio) html += '<p>' + esc(c.bio) + '</p>';
+        const rels = (c.relations || []).map(function (r) { return r.label ? esc(r.label) : ''; }).filter(Boolean);
+        if (rels.length) html += '<p>' + esc(PT('relLabel')) + '：' + rels.join('、') + '</p>';
+        return html + '</div>';
+      }).join('\n'));
+    }
+    if (a.codex && a.codex.length) {
+      parts.push('<h2>' + esc(PT('appCodex')) + '</h2>');
+      parts.push(a.codex.map(function (r) {
+        const type = PT(CODEX_TYPE[r.type]) || esc(r.type || '');
+        let html = '<div class="app-entry"><h4>' + esc(r.name) + ' <span class="small">[' + type + ']</span></h4>';
+        if (r.content) html += '<p>' + esc(r.content) + '</p>';
+        return html + '</div>';
+      }).join('\n'));
+    }
+    if (a.timeline && a.timeline.length) {
+      parts.push('<h2>' + esc(PT('appTimeline')) + '</h2>');
+      parts.push(a.timeline.map(function (r) {
+        const age = r.age ? ' · ' + esc(r.age) : '';
+        const loc = r.location ? ' · ' + esc(r.location) : '';
+        return '<div class="app-entry">' + esc((r.year || '?') + age) + ' · ' + esc(r.title || '') + loc + '</div>';
+      }).join('\n'));
+    }
+    if (a.foreshadows && a.foreshadows.length) {
+      parts.push('<h2>' + esc(PT('appForeshadow')) + '</h2>');
+      parts.push(a.foreshadows.map(function (r) {
+        const st = PT(FS_STATUS[r.status]) || esc(r.status || '');
+        let html = '<div class="app-entry">' + esc(r.title) + ' [' + st + ']';
+        if (r.note) html += '：' + esc(r.note);
+        return html + '</div>';
+      }).join('\n'));
+    }
+    if (a.fragments && a.fragments.length) {
+      parts.push('<h2>' + esc(PT('appFragment')) + '</h2>');
+      parts.push(a.fragments.map(function (r) {
+        const tags = (r.tags || []).length ? ' #' + r.tags.join('  #') : '';
+        return '<div class="app-entry">' + esc(r.text) + esc(tags) + '</div>';
+      }).join('\n'));
+    }
+    return parts.length ? parts.join('\n') : null;
+  }
+
+  // 纯文本附录（TXT / MD）；无资料返回空串
+  function appendixText(a, md) {
+    const lines = [];
+    const head = function (k) { lines.push((md ? '\n## ' : '\n') + PT(k)); };
+    if (a.characters && a.characters.length) {
+      head('appCharacters');
+      a.characters.forEach(function (c) {
+        const aliases = (c.aliases || []).length ? '（' + c.aliases.join('、') + '）' : '';
+        lines.push('· ' + (c.name || PT('untitled')) + aliases +
+          (c.identity ? ' · ' + c.identity : '') + (c.personality ? ' · ' + c.personality : ''));
+        if (c.bio) lines.push('  ' + c.bio);
+      });
+    }
+    if (a.codex && a.codex.length) {
+      head('appCodex');
+      a.codex.forEach(function (r) { lines.push('· ' + r.name + (r.content ? '：' + r.content : '')); });
+    }
+    if (a.timeline && a.timeline.length) {
+      head('appTimeline');
+      a.timeline.forEach(function (r) {
+        const age = r.age ? ' · ' + r.age : '';
+        lines.push('· ' + (r.year || '?') + age + ' · ' + (r.title || '') + (r.location ? ' · ' + r.location : ''));
+      });
+    }
+    if (a.foreshadows && a.foreshadows.length) {
+      head('appForeshadow');
+      a.foreshadows.forEach(function (r) { lines.push('· ' + r.title + (r.note ? '：' + r.note : '')); });
+    }
+    if (a.fragments && a.fragments.length) {
+      head('appFragment');
+      a.fragments.forEach(function (r) { lines.push('· ' + r.text + ((r.tags || []).length ? ' #' + r.tags.join(' #') : '')); });
+    }
+    return lines.length ? lines.join('\n') : '';
+  }
+
   /* ---------- TXT ---------- */
   async function exportTxt(bookId) {
     const book = guardBook(await window.WStore.getBook(bookId));
@@ -74,6 +175,8 @@
     for (const c of chapters) {
       out += c.title + '\n\n' + (c.content || '') + '\n\n';
     }
+    const app = appendixText(await collectAppendix(bookId), false);
+    if (app) out += '\n' + app + '\n';
     download(new Blob([out], { type: 'text/plain;charset=utf-8' }), slug(book.title) + '.txt');
   }
 
@@ -85,6 +188,8 @@
     for (const c of chapters) {
       out += '\n## ' + c.title + '\n\n' + (c.content || '') + '\n';
     }
+    const app = appendixText(await collectAppendix(bookId), true);
+    if (app) out += '\n' + app + '\n';
     download(new Blob([out], { type: 'text/markdown;charset=utf-8' }), slug(book.title) + '.md');
   }
 
@@ -128,9 +233,12 @@
     }
 
     const css = 'body{font-family:serif;line-height:1.8;padding:1em;}' +
-      'img{max-width:100%;height:auto;} h1{font-size:1.4em;}';
+      'img{max-width:100%;height:auto;} h1{font-size:1.4em;} h2{font-size:1.15em;margin:1.2em 0 .5em;} ' +
+      '.app-entry{margin:.6em 0;} .app-entry h4{margin:.2em 0;} .small{font-size:.85em;color:#666;} ' +
+      '.img-missing{color:#888;font-style:italic;}';
     oebps.file('style.css', css);
 
+    let skippedImages = 0;
     // 正文转 HTML：先按行切分，逐行转义，再处理行内标记，最后插图
     function inlineMd(line) {
       let t = esc(line);
@@ -139,7 +247,9 @@
       t = t.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, function (m, alt, src) {
         const hit = images.find(function (x) { return x.id === src || x.name === src; });
         if (hit && imgMap[hit.id]) return '<img alt="' + esc(alt) + '" src="' + imgMap[hit.id] + '"/>';
-        return '';
+        skippedImages++;
+        const label = alt || (hit && hit.name) || src;
+        return '<p class="img-missing">[' + esc(label) + ' — ' + esc(PT('imgMissing')) + ']</p>';
       });
       t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>');
       return t;
@@ -162,17 +272,33 @@
       return { id: 'ch' + (i + 1), fname: fname, title: c.title };
     });
 
+    // 附录章：人物 / 设定 / 年表 / 伏笔 / 碎片（有资料才生成）
+    const appendix = await collectAppendix(bookId);
+    const appHtml = appendixHtml(appendix);
+    let appendixFile = null;
+    if (appHtml) {
+      const langA = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
+      const appXhtml =
+        '<?xml version="1.0" encoding="UTF-8"?>\n' +
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + langA + '">\n' +
+        '<head><title>' + esc(PT('appendixTitle')) + '</title><link rel="stylesheet" href="style.css"/></head>\n' +
+        '<body><h1>' + esc(PT('appendixTitle')) + '</h1>\n' + appHtml + '\n</body></html>';
+      oebps.file('appendix.xhtml', appXhtml);
+      appendixFile = { id: 'appx', fname: 'appendix.xhtml', title: PT('appendixTitle') };
+    }
+    const allFiles = appendixFile ? chapterFiles.concat(appendixFile) : chapterFiles;
+
     // content.opf
     const nowIso = new Date().toISOString();
-    const manifest = chapterFiles.map(function (f) {
+    const manifest = allFiles.map(function (f) {
       return '<item id="' + f.id + '" href="' + f.fname + '" media-type="application/xhtml+xml"/>';
     }).join('\n');
-    const spine = chapterFiles.map(function (f) {
+    const spine = allFiles.map(function (f) {
       return '<itemref idref="' + f.id + '"/>';
     }).join('\n');
     const bookLang = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
     // 目录导航文档（EPUB3 nav）
-    const navLinks = chapterFiles.map(function (f, i) {
+    const navLinks = allFiles.map(function (f) {
       return '<li><a href="' + f.fname + '">' + esc(f.title) + '</a></li>';
     }).join('\n');
     oebps.file('nav.xhtml',
@@ -202,7 +328,7 @@
     oebps.file('content.opf', opf);
 
     // 目录
-    const navPoints = chapterFiles.map(function (f, i) {
+    const navPoints = allFiles.map(function (f, i) {
       return '<navPoint id="nav' + i + '" playOrder="' + (i + 1) + '"><navLabel><text>' +
         esc(f.title) + '</text></navLabel><content src="' + f.fname + '"/></navPoint>';
     }).join('\n');
@@ -218,7 +344,7 @@
       type: 'blob', mimetype: 'application/epub+zip',
       compression: 'DEFLATE'
     });
-    return { blob, name: slug(book.title) + '.epub', chapterCount: chapterFiles.length, imageCount: Object.keys(imgMap).length };
+    return { blob, name: slug(book.title) + '.epub', chapterCount: chapterFiles.length, imageCount: Object.keys(imgMap).length, skippedImages: skippedImages };
   }
 
   async function exportEpub(bookId) {

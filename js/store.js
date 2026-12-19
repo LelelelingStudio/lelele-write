@@ -30,7 +30,7 @@
 
   async function deleteBook(id) {
     await DB.cascadeDeleteBook(id);
-    return DB.del('books', id);
+    return DB.hardDelete('books', id);
   }
 
   /* ---------- 章 ---------- */
@@ -59,7 +59,7 @@
 
   async function deleteChapter(id) {
     await DB.cascadeDeleteChapter(id);
-    return DB.del('chapters', id);
+    return DB.hardDelete('chapters', id);
   }
 
   /* 章节快照：每章保留最近 10 个，手动里程碑(starred)永久 */
@@ -134,7 +134,7 @@
         await DB.put('characters', Object.assign(c, { relations: rels }));
       }
     }
-    return DB.del('characters', id);
+    return DB.hardDelete('characters', id);
   }
 
   /* ---------- 设定百科 ---------- */
@@ -160,7 +160,7 @@
         await DB.put('codex', Object.assign(r, { links: links }));
       }
     }
-    return DB.del('codex', id);
+    return DB.hardDelete('codex', id);
   }
 
   /* ---------- 时间线 / 年表 ---------- */
@@ -170,7 +170,7 @@
   }
   async function createTimeline(bookId, data) {
     const row = Object.assign({
-      bookId: bookId, year: 0, title: '', people: [], location: '', mood: '',
+      bookId: bookId, year: 0, age: '', title: '', people: [], location: '', mood: '',
       anchor: { weather: '', scene: '', quote: '', object: '', feeling: '' },
       sourceRef: ''
     }, data || {});
@@ -183,7 +183,7 @@
     Object.assign(r, patch);
     return DB.put('timeline', r);
   }
-  async function deleteTimeline(id) { return DB.del('timeline', id); }
+  async function deleteTimeline(id) { return DB.hardDelete('timeline', id); }
 
   /* ---------- 伏笔 ---------- */
   async function listForeshadows(bookId) { return DB.list('foreshadows', 'bookId', bookId); }
@@ -200,7 +200,7 @@
     Object.assign(r, patch);
     return DB.put('foreshadows', r);
   }
-  async function deleteForeshadow(id) { return DB.del('foreshadows', id); }
+  async function deleteForeshadow(id) { return DB.hardDelete('foreshadows', id); }
 
   /* ---------- 碎片 ---------- */
   async function listFragments(bookId) { return DB.list('fragments', 'bookId', bookId); }
@@ -214,7 +214,7 @@
     Object.assign(r, patch);
     return DB.put('fragments', r);
   }
-  async function deleteFragment(id) { return DB.del('fragments', id); }
+  async function deleteFragment(id) { return DB.hardDelete('fragments', id); }
 
   /* ---------- 图片 ---------- */
   async function listImages(bookId) { return DB.list('images', 'bookId', bookId); }
@@ -242,7 +242,7 @@
     Object.assign(a, patch);
     return DB.put('annotations', a);
   }
-  async function deleteAnnotation(id) { return DB.del('annotations', id); }
+  async function deleteAnnotation(id) { return DB.hardDelete('annotations', id); }
 
   /* ---------- 打卡 ---------- */
   async function listCheckins(bookId) { return DB.list('checkins', 'bookId-date', bookId); }

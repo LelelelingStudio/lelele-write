@@ -538,7 +538,9 @@
     if (!state.book) { toast(window.WI18N.t('errEmptyBook')); return; }
     try {
       const res = await window.WExport.exportEpub(state.book.id);
-      toast(window.WI18N.t('epubExported').replace('{c}', res.chapterCount).replace('{i}', res.imageCount));
+      let msg = window.WI18N.t('epubExported').replace('{c}', res.chapterCount).replace('{i}', res.imageCount);
+      if (res.skippedImages > 0) msg += ' · ' + window.WI18N.t('skippedImages') + ' ' + res.skippedImages;
+      toast(msg);
     } catch (e) { toast(window.WI18N.t('exportFailed') + e.message); }
   }
 
@@ -779,16 +781,23 @@ async function runScan() {
     const wrap = UI.el('div');
     const text = UI.textarea('', T('fragmentText'));
     const tags = UI.input('text', '', T('fTagsPh'));
+    const sourceSel = UI.el('select');
+    [['inspiration', 'srcInspiration'], ['dialogue', 'srcDialogue'], ['dream', 'srcDream'], ['observation', 'srcObservation'], ['other', 'srcOther']].forEach(function (o) {
+      const opt = UI.el('option', { value: o[0], text: T(o[1]) });
+      sourceSel.appendChild(opt);
+    });
     wrap.appendChild(UI.field(T('fragmentText'), text));
     wrap.appendChild(UI.field(T('fTags'), tags));
+    wrap.appendChild(UI.field(T('fragSource'), sourceSel));
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
     const dialog = window.WPanels.openDialog(T('fragment'), [wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
-      if (!text.value.trim()) return;
+      if (!text.value.trim()) { toast(T('fragmentEmpty')); return; }
       await S.createFragment(state.book.id, {
         text: text.value.trim(),
-        tags: tags.value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean)
+        tags: tags.value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean),
+        sourceType: sourceSel.value
       });
       dialog.close();
       refreshSide();

@@ -9,6 +9,7 @@
   const T = function (k) { return window.WI18N.t(k); };
 
   let state = { book: null, chapter: null };
+  const FRAG_SOURCE = { inspiration: 'srcInspiration', dialogue: 'srcDialogue', dream: 'srcDream', observation: 'srcObservation', other: 'srcOther' };
 
   function init(book, chapter) { state = { book: book, chapter: chapter }; }
 
@@ -187,8 +188,9 @@
     rows.forEach(function (r) {
       const a = r.anchor || {};
       const card = UI.el('div', { class: 'card' });
+      const age = r.age ? ' · ' + r.age : '';
       card.appendChild(UI.el('div', { class: 'row' }, [
-        UI.el('strong', { text: (r.year || '?') + ' · ' + r.title }),
+        UI.el('strong', { text: (r.year || '?') + age + ' · ' + r.title }),
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editTimeline(r); } }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
@@ -202,6 +204,7 @@
       if (a.quote) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorQuote') + '：' + a.quote }));
       if (a.object) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorObject') + '：' + a.object }));
       if (a.feeling) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelFeeling') + '：' + a.feeling }));
+      if (r.sourceRef) card.appendChild(UI.el('div', { class: 'small muted', text: T('tlSource') + '：' + r.sourceRef }));
       mount.appendChild(card);
     });
     if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyTimeline') }));
@@ -212,6 +215,7 @@
     const a = f.anchor || {};
     const wrap = UI.el('div');
     wrap.appendChild(UI.field(T('tlYear'), UI.input('number', f.year, T('tlYearPh'))));
+    wrap.appendChild(UI.field(T('tlAge'), UI.input('text', f.age, T('tlAgePh'))));
     wrap.appendChild(UI.el('div', { class: 'small muted', style: 'margin-bottom:10px', text: T('tlYearNote') }));
     wrap.appendChild(UI.field(T('tlTitle'), UI.input('text', f.title, T('tlTitle'))));
     wrap.appendChild(UI.field(T('labelLocation'), UI.input('text', f.location, '')));
@@ -221,14 +225,16 @@
     wrap.appendChild(UI.field(T('tlQuote'), UI.input('text', a.quote, T('anchorQuote'))));
     wrap.appendChild(UI.field(T('tlObject'), UI.input('text', a.object, T('anchorObject'))));
     wrap.appendChild(UI.field(T('labelFeeling'), UI.textarea(a.feeling, T('anchorFeeling'))));
+    wrap.appendChild(UI.field(T('tlSource'), UI.input('text', f.sourceRef, T('tlSource'))));
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const dialog = openDialog(T('dialogTimeline'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
       const q = wrap.querySelectorAll('input,textarea');
       const data = {
-        year: Number(q[0].value) || 0, title: q[1].value.trim(), location: q[2].value.trim(),
-        people: q[3].value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean),
-        anchor: { weather: q[4].value.trim(), scene: q[5].value.trim(), quote: q[6].value.trim(), object: q[7].value.trim(), feeling: q[8].value.trim() }
+        year: Number(q[0].value) || 0, age: q[1].value.trim(), title: q[2].value.trim(), location: q[3].value.trim(),
+        people: q[4].value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean),
+        anchor: { weather: q[5].value.trim(), scene: q[6].value.trim(), quote: q[7].value.trim(), object: q[8].value.trim(), feeling: q[9].value.trim() },
+        sourceRef: q[10].value.trim()
       };
       if (f.id) await S.updateTimeline(f.id, data); else await S.createTimeline(state.book.id, data);
       dialog.close(); refresh();
@@ -308,6 +314,7 @@
     rows.forEach(function (r) {
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'small', text: r.text }));
+      if (r.sourceType && FRAG_SOURCE[r.sourceType]) card.appendChild(UI.el('div', { class: 'small muted', text: T('fragSource') + '：' + T(FRAG_SOURCE[r.sourceType]) }));
       if (r.tags && r.tags.length) card.appendChild(UI.el('div', { class: 'small muted', text: '# ' + r.tags.join('  #') }));
       card.appendChild(UI.el('div', { class: 'row', style: 'margin-top:6px' }, [
         UI.el('button', { class: 'ghost small', text: T('pushToChapter'), onclick: function () { pushFragment(r); } }),
