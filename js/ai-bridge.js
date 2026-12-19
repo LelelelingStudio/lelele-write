@@ -60,7 +60,7 @@
 
   /* 本地兜底：采访追问（自传年表空白年龄段） */
   function localInterview(ageBand) {
-    const base = window.WI18N.t('interview');
+    const base = window.WI18N.t('interviewBank');
     return base[ageBand] || base.childhood;
   }
 

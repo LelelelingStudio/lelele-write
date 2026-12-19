@@ -45,6 +45,15 @@
         <select id="shelf-status" style="width:auto"><option value=""></option></select>
       </div>
       <div id="book-tree"></div>
+      <div class="card" id="ai-panel">
+        <div class="row"><h3 style="margin:0" data-i18n="ai"></h3><span class="spacer"></span></div>
+        <div class="small muted" id="ai-status"></div>
+        <div class="row" id="ai-buttons" style="flex-wrap:wrap;gap:6px">
+          <button class="ghost small" id="btn-ai-expand" data-i18n="expand"></button>
+          <button class="ghost small" id="btn-ai-dialogue" data-i18n="dialogue"></button>
+          <button class="ghost small" id="btn-ai-interview" data-i18n="interviewBtn"></button>
+        </div>
+      </div>
     </aside>
 
     <main class="editor-pane" id="editor-pane">
@@ -91,7 +100,6 @@
       <div class="row" style="flex-wrap:wrap;gap:8px">
         <button id="btn-export-epub" class="primary" data-i18n="epub"></button>
         <button id="btn-preview" class="ghost" data-i18n="preview"></button>
-        <button id="btn-open-read" class="ghost" data-i18n="openRead"></button>
         <button id="btn-export-txt" data-i18n="txt"></button>
         <button id="btn-export-md" data-i18n="markdown"></button>
         <button id="btn-export-json" data-i18n="json"></button>
@@ -99,7 +107,6 @@
       <div class="small muted" style="margin-top:8px" data-i18n="exportExplain"></div>
       <div class="small muted" style="margin-top:6px" data-i18n="shareHint"></div>
       <div class="small muted" style="margin-top:6px" data-i18n="backupWarn"></div>
-      <div class="small muted" style="margin-top:6px" data-i18n="openReadNote"></div>
       <div class="small muted" style="margin-top:6px">
         <a href="privacy.html" data-i18n="privacyTitle"></a>
       </div>

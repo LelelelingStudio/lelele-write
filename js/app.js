@@ -234,7 +234,11 @@
     const empty = $('#pane-empty');
     const body = $('#pane-body');
     if (!state.chapter) {
-      if (empty) { empty.hidden = false; empty.textContent = T('pickChapterEmpty'); }
+      if (empty) {
+        empty.hidden = false;
+        empty.innerHTML = '<div class="empty-step"><strong>' + T('pickChapterEmpty') + '</strong></div>' +
+          '<div class="small muted" style="margin-top:8px;line-height:1.7">' + T('pickChapterHint') + '</div>';
+      }
       if (body) body.hidden = true;
       return;
     }
@@ -313,8 +317,6 @@
     on('#template-select', 'change', applyTemplate);
     // EPUB 预览
     click('#btn-preview', openPreview);
-    // 在了了了读打开（MVP：跳转到 read 导入页，用户上传刚导出的 EPUB）
-    click('#btn-open-read', openInRead);
     // 沉浸模式
     click('#btn-focus', function () { $('#editor-pane').classList.toggle('fullscreen'); });
     // 主题
@@ -483,35 +485,7 @@
     window.open('reader.html?book=' + encodeURIComponent(state.book.id), '_blank');
   }
 
-  async function openInRead() {
-    if (!state.book) return;
-    // 跨站无法直读对方 IndexedDB；纯前端可行路径：把书稿（标题+作者+各章纯正文，不带本地 blob 图片）
-    // 打包成 JSON，压缩进 URL 直接喂给读侧阅读器。超长书稿回退到导出 EPUB。
-    try {
-      const chapters = await S.listChapters(state.book.id);
-      const payload = {
-        title: state.book.title || state.book.author || 'Untitled',
-        author: state.book.author || '',
-        chapters: chapters.map(function (c) {
-          return { title: c.title || '', paragraphs: String(c.content || '').split(/\n/) };
-        })
-      };
-      const compressed = encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(payload)))));
-      const url = 'https://read.leleleling.site/reader.html?source=inline&d=' + compressed;
-      if (url.length > 6000) {
-        // URL 过长（书稿太大）：回退走 EPUB 导出
-        notify(window.WI18N.t('openReadTooLong'));
-        exportEpub();
-        return;
-      }
-      window.open(url, '_blank');
-    } catch (e) {
-      notify(window.WI18N.t('openReadHint'));
-      window.open('https://read.leleleling.site/reader.html', '_blank');
-    }
-  }
-
-  async function runScan() {
+async function runScan() {
     if (!state.book) return;
     const report = await window.WCheck.scan(state.book.id);
     const box = $('#scan-result');
@@ -533,7 +507,7 @@
   function renderSidePanels() {
     const right = $('#side-right');
     const toggleRight = '<div class="row" style="justify-content:flex-end"><button id="btn-toggle-right" class="ghost" data-i18n-title="collapseRight" aria-label="collapse">☰</button></div>';
-    if (!state.book) { right.innerHTML = toggleRight + '<div class="empty">' + window.WI18N.t('firstBook') + '</div>'; return; }
+    if (!state.book) { right.innerHTML = toggleRight + '<div class="empty"><div>' + window.WI18N.t('firstBook') + '</div><div class="small muted" style="margin-top:8px;line-height:1.7">' + window.WI18N.t('firstBookHint') + '</div></div>'; return; }
     window.WPanels.init(state.book, state.chapter);
     const T = window.WI18N.t;
     right.innerHTML = toggleRight + `
@@ -574,15 +548,6 @@
       <div class="card">
         <h3><span data-i18n="classic"></span> <span class="small muted">demo</span></h3>
         <div id="classic-panel" class="small"></div>
-      </div>
-      <div class="card">
-        <h3 data-i18n="ai"></h3>
-        <div class="small muted" id="ai-status">${window.WAI.isConnected() ? T('aiOnline') : T('aiOffline')}</div>
-        <div class="row" id="ai-buttons">
-          <button class="ghost small" id="btn-ai-expand" data-i18n="expand"></button>
-          <button class="ghost small" id="btn-ai-dialogue" data-i18n="dialogue"></button>
-          <button class="ghost small" id="btn-ai-interview" data-i18n="interview"></button>
-        </div>
       </div>
       <div class="card">
         <h3 data-i18n="annotation"></h3><span class="hint" data-i18n-title="hintAnnotation">?</span>
@@ -764,9 +729,25 @@
   }
 
   async function aiInterview() {
-    const band = prompt(window.WI18N.t('ageBand'), 'childhood');
-    const out = await window.WAI.ask({ kind: 'interview', ageBand: band });
-    alert((Array.isArray(out) ? out.join('\n') : out));
+    const T = window.WI18N.t;
+    const UI = window.WUI;
+    const bandSel = UI.select('childhood');
+    ['childhood', 'school', 'work', 'family'].forEach(function (k) {
+      const o = document.createElement('option'); o.value = k; o.textContent = T('band-' + k);
+      bandSel.appendChild(o);
+    });
+    const ok = UI.el('button', { class: 'primary', text: T('confirm') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dialog = window.WPanels.openDialog(T('interviewBtn'), [
+      UI.field(T('ageBand'), bandSel),
+      UI.el('div', { class: 'row' }, [ok, cancel])
+    ]);
+    cancel.onclick = function () { dialog.close(); };
+    ok.onclick = async function () {
+      const out = await window.WAI.ask({ kind: 'interview', ageBand: bandSel.value });
+      dialog.close();
+      alert(Array.isArray(out) ? out.join('\n') : out);
+    };
   }
 
   /* ---------- 统计 ---------- */

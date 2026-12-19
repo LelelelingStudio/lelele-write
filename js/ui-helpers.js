@@ -40,7 +40,13 @@
     return t;
   }
 
+  function select(value) {
+    const s = el('select');
+    if (value != null) s.value = value;
+    return s;
+  }
+
   function confirm(msg) { return window.confirm(msg); }
 
-  window.WUI = { el, field, input, textarea, confirm };
+  window.WUI = { el, field, input, textarea, select, confirm };
 })();
