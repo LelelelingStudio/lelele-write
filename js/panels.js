@@ -469,9 +469,20 @@
   async function insertImage(img) {
     if (!state.chapter) { UI.toast(window.WI18N.t('pickChapter')); return; }
     const editor = document.querySelector('#editor');
-    const md = '\n![' + T('imageAlt') + '](' + img.id + ')\n';
-    editor.value = editor.value + md;
+    if (!editor) return;
+    const md = '![' + T('imageAlt') + '](' + img.id + ')';
+    const start = (editor.selectionStart == null) ? editor.value.length : editor.selectionStart;
+    const end = (editor.selectionEnd == null) ? editor.value.length : editor.selectionEnd;
+    const before = editor.value.slice(0, start);
+    const after = editor.value.slice(end);
+    // 图片标记独占一行：前后按需补换行
+    const padBefore = before && !/\n$/.test(before) ? '\n' : '';
+    const padAfter = after && !/^\n/.test(after) ? '\n' : '';
+    editor.value = before + padBefore + md + padAfter + after;
+    const caret = (before + padBefore + md).length;
+    editor.selectionStart = editor.selectionEnd = caret;
     editor.dispatchEvent(new Event('input'));
+    editor.focus();
     window.WApp.notify(T('imageInserted'));
   }
 
