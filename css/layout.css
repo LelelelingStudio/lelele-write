@@ -70,6 +70,8 @@
 .book-card:hover { border-color: var(--accent); }
 .chapter-item.drag-over { outline: 1px dashed var(--accent); background: var(--accent-soft); }
 .drag-handle { color: var(--text-soft); cursor: grab; margin-right: 4px; }
+.volume-head { font-size: 12px; font-weight: 600; color: var(--text-soft); margin: 10px 4px 4px; letter-spacing: .03em; }
+.vol-select { flex: 0 0 auto; width: auto; padding: 2px 6px; font-size: 12px; border-radius: var(--radius-sm); }
 
 /* ---- 卡片：毛玻璃 + 柔和阴影 ---- */
 .card {

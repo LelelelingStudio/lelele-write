@@ -103,6 +103,7 @@
         const type = PT(CODEX_TYPE[r.type]) || esc(r.type || '');
         let html = '<div class="app-entry"><h4>' + esc(r.name) + ' <span class="small">[' + type + ']</span></h4>';
         if (r.content) html += '<p>' + esc(r.content) + '</p>';
+        if (r.url) html += '<p class="small"><a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.url) + '</a></p>';
         return html + '</div>';
       }).join('\n'));
     }
@@ -148,7 +149,11 @@
     }
     if (a.codex && a.codex.length) {
       head('appCodex');
-      a.codex.forEach(function (r) { lines.push('· ' + r.name + (r.content ? '：' + r.content : '')); });
+      a.codex.forEach(function (r) {
+        let line = '· ' + r.name + (r.content ? '：' + r.content : '');
+        if (r.url) line += '（链接：' + r.url + '）';
+        lines.push(line);
+      });
     }
     if (a.timeline && a.timeline.length) {
       head('appTimeline');

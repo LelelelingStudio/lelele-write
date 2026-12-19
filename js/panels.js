@@ -47,6 +47,11 @@
         }).join('、');
         card.appendChild(UI.el('div', { class: 'small muted', text: T('refChapter') + '：' + refNames }));
       }
+      const tls = c.timeline || [];
+      if (tls.length) {
+        const tlText = tls.map(function (t) { return (t.time ? t.time + ' · ' : '') + (t.text || ''); }).join('；');
+        card.appendChild(UI.el('div', { class: 'small muted', text: T('fTimeline') + '：' + tlText }));
+      }
       mount.appendChild(card);
     });
     if (!chars.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyChar') }));
@@ -87,6 +92,16 @@
     addRef.onclick = function () { refList.appendChild(refRow(chapters, null)); };
     refBox.appendChild(refList); refBox.appendChild(addRef);
     wrap.appendChild(refBox);
+
+    // 人物经历子列表：时间/阶段 + 事件（与全书年表区分，挂在人物名下）
+    const tlBox = UI.el('div', { class: 'ui-field' });
+    tlBox.appendChild(UI.el('label', { text: T('fTimeline') }));
+    const tlList = UI.el('div', { class: 'tl-list' });
+    (f.timeline || []).forEach(function (tl) { tlList.appendChild(tlRow(tl)); });
+    const addTl = UI.el('button', { class: 'ghost small', text: '+ ' + T('relAddTimeline') });
+    addTl.onclick = function () { tlList.appendChild(tlRow(null)); };
+    tlBox.appendChild(tlList); tlBox.appendChild(addTl);
+    wrap.appendChild(tlBox);
     return wrap;
   }
 
@@ -141,6 +156,29 @@
     return refs;
   }
 
+  function tlRow(tl) {
+    const row = UI.el('div', { class: 'row', style: 'margin-bottom:6px;gap:6px;flex-wrap:wrap' });
+    const time = UI.input('text', tl ? tl.time || '' : '', T('tlTime'));
+    time.style.flex = '0 0 90px';
+    const text = UI.input('text', tl ? tl.text || '' : '', T('tlEvent'));
+    text.style.flex = '1 1 90px';
+    const del = UI.el('button', { class: 'danger small', text: T('delete') });
+    del.onclick = function () { row.remove(); };
+    row.appendChild(time); row.appendChild(text); row.appendChild(del);
+    return row;
+  }
+
+  function readTimeline(wrap) {
+    const list = [];
+    wrap.querySelectorAll('.tl-list .row').forEach(function (row) {
+      const i = row.querySelectorAll('input');
+      const time = i[0].value.trim();
+      const text = i[1].value.trim();
+      if (text) list.push({ time: time, text: text });
+    });
+    return list;
+  }
+
   function readCharacterForm(wrap) {
     const inputs = wrap.querySelectorAll('input,textarea');
     return {
@@ -152,7 +190,8 @@
       catchphrase: inputs[5].value.trim(),
       bio: inputs[6].value.trim(),
       relations: readRelations(wrap),
-      chapterRefs: readRefs(wrap)
+      chapterRefs: readRefs(wrap),
+      timeline: readTimeline(wrap)
     };
   }
 
@@ -206,6 +245,9 @@
         }).join('、');
         card.appendChild(UI.el('div', { class: 'small muted', text: T('relLink') + '：' + names }));
       }
+      if (r.url) {
+        card.appendChild(UI.el('a', { class: 'small muted', href: r.url, target: '_blank', rel: 'noopener noreferrer', text: T('externalLink') + '：' + r.url }));
+      }
       mount.appendChild(card);
     });
     if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyCodex') }));
@@ -230,6 +272,8 @@
     wrap.appendChild(UI.field(T('cxName'), UI.input('text', f.name, T('cxName'))));
     wrap.appendChild(UI.field(T('fAliases'), UI.input('text', (f.aliases || []).join('，'), '')));
     wrap.appendChild(UI.field(T('fContent'), UI.textarea(f.content, T('fContentPh'))));
+    const urlInput = UI.input('text', f.url || '', T('cxUrlPh'));
+    wrap.appendChild(UI.field(T('cxUrl'), urlInput));
     // 关联条目子列表：选人物或设定 + 关系描述
     const linkBox = UI.el('div', { class: 'ui-field' });
     linkBox.appendChild(UI.el('label', { text: T('relLink') }));
@@ -242,10 +286,12 @@
     const ok = UI.el('button', { class: 'primary', text: T('save') });
     const dialog = openDialog(T('dialogCodex'), [wrap, UI.el('div', { class: 'row' }, [ok, UI.el('button', { class: 'ghost', text: T('cancel'), onclick: function () { dialog.close(); } })])]);
     ok.onclick = async function () {
+      const urlRaw = wrap.querySelectorAll('input')[2].value.trim();
       const data = {
         type: typeSel.value, name: wrap.querySelectorAll('input')[0].value.trim(),
         aliases: wrap.querySelectorAll('input')[1].value.split(/[,，、]/).map(function (s) { return s.trim(); }).filter(Boolean),
         content: wrap.querySelectorAll('textarea')[0].value.trim(),
+        url: normalizeUrl(urlRaw),
         links: readLinks(wrap)
       };
       if (f.id) await S.updateCodex(f.id, data); else await S.createCodex(state.book.id, data);
@@ -278,6 +324,13 @@
       if (sel && sel.value) links.push({ targetId: sel.value, label: desc ? desc.value.trim() : '' });
     });
     return links;
+  }
+
+  function normalizeUrl(u) {
+    u = (u || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    return 'https://' + u;
   }
 
   /* ---------- 年表 / 锚点 ---------- */
@@ -516,6 +569,67 @@
     mount.appendChild(zone);
   }
 
+  /* ---------- 日更打卡 ---------- */
+  function todayStr() {
+    const d = new Date();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+
+  async function renderCheckins(mount) {
+    if (!mount) return;
+    const T = window.WI18N.t;
+    mount.innerHTML = '';
+    const list = await S.listCheckins(state.book.id);
+    list.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    const totalDays = list.length;
+    const totalWords = list.reduce(function (s, c) { return s + (Number(c.words) || 0); }, 0);
+    const today = todayStr();
+    const todayHit = list.find(function (c) { return c.date === today; });
+    mount.appendChild(UI.el('div', { class: 'small muted', style: 'margin-bottom:8px', text: T('checkinTotal').replace('{n}', totalDays).replace('{w}', totalWords) }));
+    if (todayHit) {
+      mount.appendChild(UI.el('div', { class: 'small', style: 'margin-bottom:6px', text: '✓ ' + todayHit.date + ' · ' + todayHit.words + ' ' + T('chars') }));
+    }
+    if (!list.length) {
+      mount.appendChild(UI.el('div', { class: 'empty small muted', text: T('checkinEmpty') }));
+      return;
+    }
+    const box = UI.el('div', {});
+    list.forEach(function (c) {
+      const row = UI.el('div', { class: 'row', style: 'padding:6px 0;gap:8px;align-items:baseline' });
+      row.appendChild(UI.el('span', { class: 'small muted', style: 'flex:0 0 96px', text: c.date }));
+      row.appendChild(UI.el('span', { class: 'small', text: c.words + ' ' + T('chars') }));
+      if (c.note) row.appendChild(UI.el('span', { class: 'small muted', style: 'flex:1', text: c.note }));
+      box.appendChild(row);
+    });
+    mount.appendChild(box);
+  }
+
+  async function openCheckinDialog() {
+    const T = window.WI18N.t;
+    const st = await window.WStats.bookStats(state.book.id);
+    const wordsInput = UI.input('number', String(st.words), '0');
+    wordsInput.min = '0';
+    const noteInput = UI.textarea('', T('checkinNote'));
+    const wrap = UI.el('div', {});
+    wrap.appendChild(UI.field(T('checkinWords'), wordsInput));
+    wrap.appendChild(UI.field(T('checkinNote'), noteInput));
+    const ok = UI.el('button', { class: 'primary', text: T('confirm') });
+    const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+    const dlg = openDialog(T('checkinBtn'), [wrap, UI.el('div', { class: 'row', style: 'justify-content:flex-end' }, [cancel, ok])]);
+    ok.onclick = async function () {
+      const words = Math.max(0, Number(wordsInput.value) || 0);
+      try {
+        await S.addCheckin(state.book.id, todayStr(), words, noteInput.value.trim());
+        dlg.close();
+        refresh();
+        UI.toast(T('checkinDone'));
+      } catch (e) { UI.toast(e.message); }
+    };
+    cancel.onclick = function () { dlg.close(); };
+  }
+
   /* ---------- 弹窗 ---------- */
   function openDialog(title, children, onClose) {
     const mask = UI.el('div', { class: 'modal-mask' });
@@ -559,7 +673,7 @@
 
   window.WPanels = {
     init, renderCharacters, renderCodex, renderTimeline, renderForeshadows,
-    renderFragments, renderImages, addImagePicker, editCharacter, editCodex,
-    editTimeline, editForeshadow, openDialog, confirmDialog, state
+    renderFragments, renderImages, addImagePicker, renderCheckins, openCheckinDialog,
+    editCharacter, editCodex, editTimeline, editForeshadow, openDialog, confirmDialog, state
   };
 })();

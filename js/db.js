@@ -145,12 +145,16 @@
     }
     const related = [
       ['chapters', 'bookId'], ['characters', 'bookId'], ['codex', 'bookId'],
-      ['timeline', 'bookId'], ['foreshadows', 'bookId'], ['fragments', 'bookId'],
-      ['checkins', 'bookId']
+      ['timeline', 'bookId'], ['foreshadows', 'bookId'], ['fragments', 'bookId']
     ];
     for (const [store, field] of related) {
       const rows = await list(store, field, bookId);
       for (const r of rows) await hardDelete(store, r.id);
+    }
+    // checkins 只有 bookId-date 复合索引，无 bookId 单字段索引，全量过滤后硬删
+    const checkinRows = await listAll('checkins');
+    for (const r of checkinRows) {
+      if (r.bookId === bookId) await hardDelete('checkins', r.id);
     }
     // 图片本体作为素材保留，不随书删除
   }

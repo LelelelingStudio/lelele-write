@@ -141,7 +141,7 @@
   async function listCodex(bookId) { return DB.list('codex', 'bookId', bookId); }
   async function createCodex(bookId, data) {
     const row = Object.assign({
-      bookId: bookId, type: 'place', name: '', aliases: [], content: '', links: []
+      bookId: bookId, type: 'place', name: '', aliases: [], content: '', links: [], url: ''
     }, data || {});
     return DB.put('codex', row);
   }
@@ -246,11 +246,29 @@
 
   /* ---------- 打卡 ---------- */
   async function listCheckins(bookId) { return DB.list('checkins', 'bookId-date', bookId); }
-  async function addCheckin(bookId, date, words) {
+  async function addCheckin(bookId, date, words, note) {
     const existing = await DB.list('checkins', 'bookId-date', bookId);
     const hit = existing.find(function (c) { return c.date === date; });
-    if (hit) { hit.words = words; return DB.put('checkins', hit); }
-    return DB.put('checkins', { bookId: bookId, date: date, words: words });
+    if (hit) { hit.words = words; hit.note = note || ''; return DB.put('checkins', hit); }
+    return DB.put('checkins', { bookId: bookId, date: date, words: words, note: note || '' });
+  }
+
+  /* ---------- 会话内撤销：删除前暂存快照，撤销时整体回写 ---------- */
+  async function restoreBook(book, rel) {
+    await DB.put('books', book);
+    const map = {
+      chapters: 'chapters', characters: 'characters', codex: 'codex',
+      timeline: 'timeline', foreshadows: 'foreshadows', fragments: 'fragments',
+      annotations: 'annotations', checkins: 'checkins'
+    };
+    for (const key of Object.keys(map)) {
+      if (Array.isArray(rel[key])) await DB.bulkPut(map[key], rel[key]);
+    }
+  }
+
+  async function restoreChapter(chapter, annotations) {
+    await DB.put('chapters', chapter);
+    if (Array.isArray(annotations)) await DB.bulkPut('annotations', annotations);
   }
 
   window.WStore = {
@@ -264,6 +282,6 @@
     listFragments, createFragment, updateFragment, deleteFragment,
     listImages, createImage, getImage, deleteImage,
     listAnnotations, createAnnotation, updateAnnotation, deleteAnnotation,
-    listCheckins, addCheckin
+    listCheckins, addCheckin, restoreBook, restoreChapter
   };
 })();

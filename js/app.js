@@ -99,38 +99,60 @@
     head.prepend(name);
     wrap.appendChild(head);
 
-    state.chapters.forEach(function (c, idx) {
-      const item = document.createElement('div');
-      item.className = 'chapter-item' + (state.chapter && state.chapter.id === c.id ? ' active' : '');
-      item.draggable = true;
-      item.dataset.id = c.id;
-      const T = window.WI18N.t;
-      const stLabel = T('st-' + (c.status || 'planned'));
-      const label = document.createElement('span');
-      label.textContent = ' ' + c.title;
-      const st = document.createElement('span');
-      st.className = 'small muted';
-      const cw = window.WStats.countWords(c.content);
-      st.textContent = ' · ' + stLabel + ' · ' + cw + ' ' + T('chars');
-      const del = document.createElement('button');
-      del.className = 'ghost small'; del.style.marginLeft = 'auto';
-      del.textContent = T('delete');
-      del.title = T('delChapter').replace('{n}', c.title || '?');
-      del.onclick = function (e) { e.stopPropagation(); deleteChapter(c.id); };
-      item.innerHTML = '<span class="drag-handle">⠿</span>';
-      item.appendChild(label); item.appendChild(st); item.appendChild(del);
-      item.onclick = function () { selectChapter(c.id); };
-      item.oncontextmenu = function (e) { e.preventDefault(); cycleChapterStatus(c.id); };
-      // 拖拽排序
-      item.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.id); });
-      item.addEventListener('dragover', function (e) { e.preventDefault(); item.classList.add('drag-over'); });
-      item.addEventListener('dragleave', function () { item.classList.remove('drag-over'); });
-      item.addEventListener('drop', function (e) {
-        e.preventDefault();
-        item.classList.remove('drag-over');
-        reorderChapters(e.dataTransfer.getData('text/plain'), c.id);
+    const T = window.WI18N.t;
+    // 按卷号分组（默认第 1 卷），组内保持原有 order
+    const groups = {};
+    state.chapters.forEach(function (c) {
+      const v = Number(c.volume) || 1;
+      (groups[v] = groups[v] || []).push(c);
+    });
+    Object.keys(groups).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (v) {
+      const gHead = document.createElement('div');
+      gHead.className = 'volume-head';
+      gHead.textContent = T('chapterVolume').replace('{n}', v);
+      wrap.appendChild(gHead);
+      groups[v].forEach(function (c) {
+        const item = document.createElement('div');
+        item.className = 'chapter-item' + (state.chapter && state.chapter.id === c.id ? ' active' : '');
+        item.draggable = true;
+        item.dataset.id = c.id;
+        const stLabel = T('st-' + (c.status || 'planned'));
+        const label = document.createElement('span');
+        label.textContent = ' ' + c.title;
+        const st = document.createElement('span');
+        st.className = 'small muted';
+        const cw = window.WStats.countWords(c.content);
+        st.textContent = ' · ' + stLabel + ' · ' + cw + ' ' + T('chars');
+        const volSel = document.createElement('select');
+        volSel.className = 'vol-select ghost small';
+        volSel.title = T('volumeLabel');
+        for (let n = 1; n <= 5; n++) {
+          const opt = document.createElement('option');
+          opt.value = String(n); opt.textContent = T('volume') + ' ' + n;
+          if (Number(c.volume) === n) opt.selected = true;
+          volSel.appendChild(opt);
+        }
+        volSel.onclick = function (e) { e.stopPropagation(); };
+        volSel.onchange = function (e) { e.stopPropagation(); setChapterVolume(c.id, Number(volSel.value)); };
+        const del = document.createElement('button');
+        del.className = 'ghost small'; del.style.marginLeft = 'auto';
+        del.textContent = T('delete');
+        del.title = T('delChapter').replace('{n}', c.title || '?');
+        del.onclick = function (e) { e.stopPropagation(); deleteChapter(c.id); };
+        item.innerHTML = '<span class="drag-handle">⠿</span>';
+        item.appendChild(label); item.appendChild(st); item.appendChild(volSel); item.appendChild(del);
+        item.onclick = function () { selectChapter(c.id); };
+        item.oncontextmenu = function (e) { e.preventDefault(); cycleChapterStatus(c.id); };
+        item.addEventListener('dragstart', function (e) { e.dataTransfer.setData('text/plain', c.id); });
+        item.addEventListener('dragover', function (e) { e.preventDefault(); item.classList.add('drag-over'); });
+        item.addEventListener('dragleave', function (e) { item.classList.remove('drag-over'); });
+        item.addEventListener('drop', function (e) {
+          e.preventDefault();
+          item.classList.remove('drag-over');
+          reorderChapters(e.dataTransfer.getData('text/plain'), c.id);
+        });
+        wrap.appendChild(item);
       });
-      wrap.appendChild(item);
     });
 
     const addCh = document.createElement('button');
@@ -151,15 +173,56 @@
     renderBookTree();
   }
 
+  async function setChapterVolume(id, vol) {
+    const c = state.chapters.find(function (x) { return x.id === id; });
+    if (!c) return;
+    try {
+      await S.updateChapter(id, { volume: vol });
+      c.volume = vol;
+      renderBookTree();
+    } catch (e) {
+      toast(window.WI18N.t('saveFailed') + (e.message || e));
+    }
+  }
+
   /* ---------- 书稿整理：删除 / 状态循环 ---------- */
   async function deleteBook(id) {
+    const T = window.WI18N.t;
     const b = state.books.find(function (x) { return x.id === id; });
     if (!b) return;
-    if (!await window.WPanels.confirmDialog(window.WI18N.t('delBook').replace('{n}', b.title || '?'), { danger: true })) return;
-    await S.deleteBook(id);
-    if (state.book && state.book.id === id) { state.book = null; state.chapter = null; state.chapters = []; }
-    await refreshBooks();
-    renderSidePanels();
+    if (!await window.WPanels.confirmDialog(T('delBook').replace('{n}', b.title || '?'), { danger: true })) return;
+    try {
+      // 删除前抓快照，供会话内撤销整体回写
+      const snap = {
+        book: b,
+        chapters: await S.listChapters(id),
+        characters: await S.listCharacters(id),
+        codex: await S.listCodex(id),
+        timeline: await S.listTimeline(id),
+        foreshadows: await S.listForeshadows(id),
+        fragments: await S.listFragments(id),
+        checkins: await S.listCheckins(id),
+        annotations: []
+      };
+      for (const ch of snap.chapters) {
+        snap.annotations = snap.annotations.concat(await S.listAnnotations(ch.id));
+      }
+      await S.deleteBook(id);
+      if (state.book && state.book.id === id) { state.book = null; state.chapter = null; state.chapters = []; }
+      await refreshBooks();
+      renderSidePanels();
+      toast(T('deletedUndo'), {
+        label: T('undoAction'),
+        onClick: async function () {
+          await S.restoreBook(snap.book, snap);
+          await refreshBooks();
+          renderSidePanels();
+          toast(T('restored'));
+        }
+      });
+    } catch (e) {
+      toast(T('saveFailed') + (e.message || e));
+    }
   }
 
   async function cycleBookStatus(id) {
@@ -173,18 +236,34 @@
   }
 
   async function deleteChapter(id) {
+    const T = window.WI18N.t;
     const c = state.chapters.find(function (x) { return x.id === id; });
     if (!c) return;
-    if (!await window.WPanels.confirmDialog(window.WI18N.t('delChapter').replace('{n}', c.title || '?'), { danger: true })) return;
-    await S.deleteChapter(id);
-    window.WHistory.clear(id);
-    if (state.chapter && state.chapter.id === id) state.chapter = null;
-    state.chapters = state.chapters.filter(function (x) { return x.id !== id; });
-    window.WAutosave.prune(state.chapters.map(function (c) { return c.id; }));
-    await refreshBooks();
-    renderBookTree();
-    renderChapter();
-    renderSidePanels();
+    if (!await window.WPanels.confirmDialog(T('delChapter').replace('{n}', c.title || '?'), { danger: true })) return;
+    try {
+      const notes = await S.listAnnotations(id);
+      await S.deleteChapter(id);
+      window.WHistory.clear(id);
+      if (state.chapter && state.chapter.id === id) state.chapter = null;
+      state.chapters = state.chapters.filter(function (x) { return x.id !== id; });
+      window.WAutosave.prune(state.chapters.map(function (c) { return c.id; }));
+      await refreshBooks();
+      renderBookTree();
+      renderChapter();
+      renderSidePanels();
+      toast(T('deletedUndo'), {
+        label: T('undoAction'),
+        onClick: async function () {
+          await S.restoreChapter(c, notes);
+          await refreshBooks();
+          renderBookTree();
+          renderSidePanels();
+          toast(T('restored'));
+        }
+      });
+    } catch (e) {
+      toast(T('saveFailed') + (e.message || e));
+    }
   }
 
   async function reorderChapters(fromId, toId) {
@@ -705,6 +784,11 @@ async function runScan() {
         <div id="fragment-list"></div>
       </div>
       <div class="card">
+        <div class="row"><h3 style="margin:0" data-i18n="checkin"></h3><span class="spacer"></span>
+          <button class="ghost small" id="btn-checkin" data-i18n="checkinBtn"></button></div>
+        <div id="checkin-list"></div>
+      </div>
+      <div class="card">
         <div class="row"><h3 style="margin:0" data-i18n="images"></h3><button type="button" class="hint" data-i18n-title="hintImages">?</button></div>
         <div id="image-list"></div>
         <div id="image-picker"></div>
@@ -733,6 +817,7 @@ async function runScan() {
     bind('#btn-add-time', function () { window.WPanels.editTimeline(null); });
     bind('#btn-add-foreshadow', function () { window.WPanels.editForeshadow(null); });
     bind('#btn-add-fragment', addFragment);
+    bind('#btn-checkin', function () { window.WPanels.openCheckinDialog(); });
     bind('#btn-toggle-right', toggleSide);
     bind('#btn-scan2', runScan);
     bind('#btn-ai-expand', aiExpand);
@@ -776,20 +861,24 @@ async function runScan() {
     refreshAiStatus();
     const chars = await S.listCharacters(state.book.id);
     window.WAI.setContext(state.book, state.chapter, chars);
-    await window.WPanels.renderCharacters($('#char-list'));
-    await window.WPanels.renderCodex($('#codex-list'));
-    await window.WPanels.renderTimeline($('#timeline-list'));
-    await window.WPanels.renderForeshadows($('#foreshadow-list'));
-    await window.WPanels.renderFragments($('#fragment-list'));
-    await window.WPanels.renderImages($('#image-list'));
+    // 各右栏卡片容器相互独立，并发渲染，避免串行等待拖慢首屏
+    await Promise.all([
+      window.WPanels.renderCharacters($('#char-list')),
+      window.WPanels.renderCodex($('#codex-list')),
+      window.WPanels.renderTimeline($('#timeline-list')),
+      window.WPanels.renderForeshadows($('#foreshadow-list')),
+      window.WPanels.renderFragments($('#fragment-list')),
+      window.WPanels.renderCheckins($('#checkin-list')),
+      window.WPanels.renderImages($('#image-list')),
+      state.chapter ? window.WAnnotations.render($('#annotation-list'), state.chapter.id) : Promise.resolve()
+    ]);
     window.WPanels.addImagePicker($('#image-picker'));
-    if (state.chapter) await window.WAnnotations.render($('#annotation-list'), state.chapter.id);
-    renderGraph();
+    renderGraph(chars);
     renderClassic();
   }
 
-  async function renderGraph() {
-    const chars = await S.listCharacters(state.book.id);
+  async function renderGraph(chars) {
+    if (!chars) chars = await S.listCharacters(state.book.id);
     window.WGraph.render($('#graph-list'), chars, function (c) {
       // 图谱节点点击：滚动到人物卡并进入编辑
       const mount = $('#char-list');
@@ -961,6 +1050,52 @@ async function runScan() {
 
   /* ---------- PWA ---------- */
   let installPrompt = null;
+  const PWA_PROMPT_KEY = 'lelele-write.pwa-prompted-at';
+  const PWA_INSTALLED_KEY = 'lelele-write.pwa-installed';
+
+  function pwaIsInstalled() {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if (navigator.standalone === true) return true; // iOS Safari
+    try { return localStorage.getItem(PWA_INSTALLED_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  function markPwaPrompted() {
+    try { localStorage.setItem(PWA_PROMPT_KEY, String(Date.now())); } catch (e) { /* 忽略 */ }
+  }
+
+  function scheduleInstallReminder() {
+    // 打开 5 分钟后再提醒；已安装 / 浏览器不支持 / 7 天冷却内则不弹
+    setTimeout(function () {
+      if (pwaIsInstalled() || !installPrompt) return;
+      let last = 0;
+      try { last = Number(localStorage.getItem(PWA_PROMPT_KEY)) || 0; } catch (e) { /* 忽略 */ }
+      const WEEK = 7 * 24 * 3600 * 1000;
+      if (Date.now() - last < WEEK) return;
+      showInstallReminder();
+    }, 300 * 1000);
+  }
+
+  function showInstallReminder() {
+    const T = window.WI18N.t;
+    const box = window.WUI.el('div', { class: 'text-dialog' });
+    box.textContent = T('pwaMsg');
+    const install = window.WUI.el('button', { class: 'primary', text: T('pwaInstall') });
+    const dismiss = window.WUI.el('button', { class: 'ghost', text: T('pwaDismiss') });
+    const d = window.WPanels.openDialog(T('pwaTitle'), [
+      box,
+      window.WUI.el('div', { class: 'row', style: 'justify-content:flex-end' }, [dismiss, install])
+    ], markPwaPrompted);
+    install.onclick = function () {
+      if (installPrompt) {
+        installPrompt.prompt();
+        installPrompt.userChoice.then(function () { installPrompt = null; }).catch(function () { /* 忽略 */ });
+      }
+      d.close();
+      markPwaPrompted();
+    };
+    dismiss.onclick = function () { d.close(); };
+  }
+
   function registerSW() {
     if ('serviceWorker' in navigator) {
       // 相对路径注册：GitHub Pages 子路径（lelelelingstudio.github.io/lelele-write/）与自定义域名都生效
@@ -974,9 +1109,11 @@ async function runScan() {
     });
     window.addEventListener('appinstalled', function () {
       installPrompt = null;
+      try { localStorage.setItem(PWA_INSTALLED_KEY, '1'); } catch (e) { /* 忽略 */ }
       const btn = $('#btn-install');
       if (btn) btn.hidden = true;
     });
+    scheduleInstallReminder();
   }
 
   function installApp() {
@@ -998,12 +1135,27 @@ async function runScan() {
     close.onclick = function () { d.close(); };
   }
 
-  function toast(msg) {
+  function toast(msg, action) {
     const t = document.createElement('div');
-    t.textContent = msg;
-    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);color:#fff;padding:11px 22px;border-radius:30px;font-weight:600;z-index:10005;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,0.25);max-width:88%;text-align:center';
+    t.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:rgba(15,23,42,0.9);color:#fff;padding:11px 22px;border-radius:30px;font-weight:600;z-index:10005;backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,0.25);max-width:88%;text-align:center;display:flex;align-items:center;gap:10px';
+    const span = document.createElement('span');
+    span.textContent = msg;
+    t.appendChild(span);
+    let timer;
+    if (action && action.label) {
+      const btn = document.createElement('button');
+      btn.className = 'toast-action';
+      btn.textContent = action.label;
+      btn.style.cssText = 'background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:16px;padding:4px 12px;font-weight:600;cursor:pointer;white-space:nowrap';
+      btn.onclick = function () {
+        clearTimeout(timer);
+        try { if (action.onClick) action.onClick(); } catch (e) { toast(e.message || e); }
+        t.remove();
+      };
+      t.appendChild(btn);
+    }
     document.body.appendChild(t);
-    setTimeout(function () { t.remove(); }, 2200);
+    timer = setTimeout(function () { t.remove(); }, action ? 5000 : 2200);
   }
 
   window.WApp = { refreshSide: refreshSide, notify: toast };

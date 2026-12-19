@@ -135,7 +135,15 @@
       'confirmRestore': '恢复到这个版本？当前正文会先存一个快照。', 'confirmDeleteSnapshot': '删除这条快照？',
       'restored': '已恢复到所选版本', 'snapshotBeforeRestore': '恢复前',
       'titleDesc': '了了了写 — 本地优先的纯前端写作工具：书稿、人物卡、设定、年表，导出 EPUB。',
-      'title': '了了了写 · lelele-write'
+      'title': '了了了写 · lelele-write',
+      'volume': '卷', 'volumeLabel': '卷号', 'chapterVolume': '第 {n} 卷',
+      'checkin': '日更打卡', 'checkinBtn': '今天打卡', 'checkinNote': '今日备注（可选）',
+      'checkinWords': '本次字数', 'checkinEmpty': '还没有打卡记录', 'checkinTotal': '累计 {n} 天 · 共 {w} 字', 'checkinDone': '打卡成功',
+      'fTimeline': '人物经历', 'tlTime': '时间 / 阶段', 'tlEvent': '经历事件', 'relAddTimeline': '加一条经历',
+      'cxUrl': '外部链接', 'cxUrlPh': 'https://…', 'externalLink': '链接',
+      'undoAction': '撤销', 'viewAction': '查看', 'deletedUndo': '已删除，可撤销',
+      'pwaTitle': '安装到桌面', 'pwaMsg': '添加到主屏幕，离线也能打开了了了写。',
+      'pwaInstall': '安装', 'pwaDismiss': '下次再说'
     },
     en: {
       'brand': '✍️ lelele-write',
@@ -269,7 +277,15 @@
       'confirmRestore': 'Restore this version? The current text is saved as a snapshot first.', 'confirmDeleteSnapshot': 'Delete this snapshot?',
       'restored': 'Restored to the selected version', 'snapshotBeforeRestore': 'Before restore',
       'titleDesc': 'lelele-write — local-first frontend writing tool: books, characters, codex, timeline, EPUB export.',
-      'title': 'lelele-write'
+      'title': 'lelele-write',
+      'volume': 'Volume', 'volumeLabel': 'Volume', 'chapterVolume': 'Volume {n}',
+      'checkin': 'Daily check-in', 'checkinBtn': 'Check in today', 'checkinNote': 'Note (optional)',
+      'checkinWords': 'Words', 'checkinEmpty': 'No check-ins yet', 'checkinTotal': '{n} days · {w} words', 'checkinDone': 'Check-in saved',
+      'fTimeline': 'Life events', 'tlTime': 'Time / stage', 'tlEvent': 'Event', 'relAddTimeline': 'Add an event',
+      'cxUrl': 'External link', 'cxUrlPh': 'https://…', 'externalLink': 'Link',
+      'undoAction': 'Undo', 'viewAction': 'View', 'deletedUndo': 'Deleted — undo',
+      'pwaTitle': 'Install app', 'pwaMsg': 'Add to home screen to open lelele-write offline.',
+      'pwaInstall': 'Install', 'pwaDismiss': 'Later'
     }
   };
 
