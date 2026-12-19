@@ -83,6 +83,7 @@
         });
       };
       const del = WUI.el('button', { class: 'danger small', text: window.WI18N.t('delete'), onclick: async function () {
+        if (!await window.WPanels.confirmDialog(window.WI18N.t('delNote'), { danger: true })) return;
         await window.WStore.deleteAnnotation(n.id);
         render(mount, chapterId);
       } });

@@ -48,11 +48,11 @@
 
   async function refreshBooks() {
     state.books = await S.listBooks();
-    // 回填每本书字数缓存
-    for (const b of state.books) {
+    // 并发回填每本书字数缓存（IndexedDB 支持并发事务）
+    await Promise.all(state.books.map(async function (b) {
       const st = await ST.bookStats(b.id);
       b.meta = Object.assign({}, b.meta, { words: st.words });
-    }
+    }));
     if (!state.book && state.books.length) await selectBook(state.books[0].id);
     renderBookTree();
   }

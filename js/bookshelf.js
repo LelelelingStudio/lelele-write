@@ -15,15 +15,15 @@
     mount._urls = [];
     mount.innerHTML = '';
     const q = (opts.query || '').trim().toLowerCase();
-    // 预取章节标题，便于按章节名搜索
+    // 并发预取章节标题，便于按章节名搜索
     let chapterTitles = {};
     if (q) {
-      for (const b of books) {
+      await Promise.all(books.map(async function (b) {
         try {
           const chs = await window.WStore.listChapters(b.id);
           chapterTitles[b.id] = chs.map(function (c) { return c.title || ''; }).join(' ').toLowerCase();
         } catch (e) { chapterTitles[b.id] = ''; }
-      }
+      }));
     }
     const filtered = books.filter(function (b) {
       if (q) {

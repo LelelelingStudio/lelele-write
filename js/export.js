@@ -262,7 +262,7 @@
         const t = p.trim();
         return t ? '<p>' + inlineMd(t) + '</p>' : '';
       }).filter(Boolean).join('\n');
-      const lang = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
+      const lang = book.lang || 'zh';
       const xhtml =
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + lang + '">\n' +
@@ -278,7 +278,7 @@
     const appHtml = appendixHtml(appendix);
     let appendixFile = null;
     if (appHtml) {
-      const langA = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
+      const langA = book.lang || 'zh';
       const appXhtml =
         '<?xml version="1.0" encoding="UTF-8"?>\n' +
         '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="' + langA + '">\n' +
@@ -297,7 +297,7 @@
     const spine = allFiles.map(function (f) {
       return '<itemref idref="' + f.id + '"/>';
     }).join('\n');
-    const bookLang = book.lang || (window.WI18N && window.WI18N.get()) || 'zh';
+    const bookLang = book.lang || 'zh';
     // 目录导航文档（EPUB3 nav）
     const navLinks = allFiles.map(function (f) {
       return '<li><a href="' + f.fname + '">' + esc(f.title) + '</a></li>';
