@@ -115,7 +115,7 @@
       const del = document.createElement('button');
       del.className = 'ghost small'; del.style.marginLeft = 'auto';
       del.textContent = T('delete');
-      del.title = T('delChapter');
+      del.title = T('delChapter').replace('{n}', c.title || '?');
       del.onclick = function (e) { e.stopPropagation(); deleteChapter(c.id); };
       item.innerHTML = '<span class="drag-handle">⠿</span>';
       item.appendChild(label); item.appendChild(st); item.appendChild(del);
@@ -616,7 +616,7 @@ async function runScan() {
   /* ---------- 右栏：辅助面板（可编辑） ---------- */
   function renderSidePanels() {
     const right = $('#side-right');
-    const toggleRight = '<div class="row" style="justify-content:flex-end"><button id="btn-toggle-right" class="ghost" data-i18n-title="collapseRight" aria-label="collapse">☰</button></div>';
+    const toggleRight = '<div class="row" style="justify-content:flex-end"><button id="btn-toggle-right" class="ghost side-toggle" data-i18n-title="collapseRight" aria-label="collapse">☰</button></div>';
     if (!state.book) { right.innerHTML = toggleRight + '<div class="empty"><div>' + window.WI18N.t('firstBook') + '</div><div class="small muted" style="margin-top:8px;line-height:1.7">' + window.WI18N.t('firstBookHint') + '</div></div>'; return; }
     window.WPanels.init(state.book, state.chapter);
     const T = window.WI18N.t;
@@ -675,6 +675,7 @@ async function runScan() {
     bind('#btn-add-time', function () { window.WPanels.editTimeline(null); });
     bind('#btn-add-foreshadow', function () { window.WPanels.editForeshadow(null); });
     bind('#btn-add-fragment', addFragment);
+    bind('#btn-toggle-right', toggleSide);
     bind('#btn-scan2', runScan);
     bind('#btn-ai-expand', aiExpand);
     bind('#btn-ai-dialogue', aiDialogue);

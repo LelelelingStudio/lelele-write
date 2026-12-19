@@ -123,10 +123,12 @@
 }
 
 /* ---- 侧栏折叠态 ---- */
-.side.collapsed { display: none; }
-.app:has(#side-left.collapsed) { grid-template-columns: 0 minmax(0, 1fr) 324px; }
-.app:has(#side-right.collapsed) { grid-template-columns: 292px minmax(0, 1fr) 0; }
-.app:has(#side-left.collapsed):has(#side-right.collapsed) { grid-template-columns: minmax(0, 1fr); }
+.side.collapsed { width: 40px; min-width: 40px; max-width: 40px; overflow: hidden; padding: 10px 6px; }
+.side.collapsed > * { display: none; }
+.side.collapsed .side-toggle { display: inline-flex; }
+.app:has(#side-left.collapsed) { grid-template-columns: 40px minmax(0, 1fr) 324px; }
+.app:has(#side-right.collapsed) { grid-template-columns: 292px minmax(0, 1fr) 40px; }
+.app:has(#side-left.collapsed):has(#side-right.collapsed) { grid-template-columns: 40px minmax(0, 1fr) 40px; }
 
 /* ---- 响应式：窄屏折叠为上下 ---- */
 @media (max-width: 980px) {
@@ -176,7 +178,9 @@
   box-shadow: var(--shadow-lg);
   padding: 20px 22px;
 }
-.modal-box h3 { margin: 0 0 12px; font-size: 15px; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.modal-head h3 { margin: 0; font-size: 15px; }
+.icon-btn { min-width: 30px; height: 30px; padding: 0 8px; font-size: 18px; line-height: 1; border-radius: var(--radius-sm); }
 .text-dialog {
   white-space: pre-wrap; word-break: break-word;
   line-height: 1.8; font-size: 14px; color: var(--text);

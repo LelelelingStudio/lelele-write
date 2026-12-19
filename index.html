@@ -37,7 +37,7 @@
       <div class="row">
         <button id="btn-new-book" class="primary" data-i18n="newBook"></button>
         <button id="btn-add-chapter" class="ghost" data-i18n="addChapter"></button>
-        <button id="btn-toggle-left" class="ghost" data-i18n-title="collapseLeft" aria-label="collapse">☰</button>
+        <button id="btn-toggle-left" class="ghost side-toggle" data-i18n-title="collapseLeft" aria-label="collapse">☰</button>
       </div>
       <div class="section-title" data-i18n="tree"></div>
       <div id="shelf-bar" class="row" style="margin-bottom:10px;flex-wrap:wrap">
@@ -68,12 +68,12 @@
         <button id="btn-snapshot" class="ghost" data-i18n="snapshot"></button>
         <button id="btn-snapshots" class="ghost" data-i18n="snapshots"></button>
         <button id="btn-annotate" class="ghost" data-i18n="annotate"></button>
-        <select id="template-select" class="ghost" style="width:auto" data-i18n="template">
-          <option value="">文体模板…</option>
-          <option value="narrative">记叙文</option>
-          <option value="expository">说明文</option>
-          <option value="scifi">虚构/科幻</option>
-          <option value="memoir">自传/经历</option>
+        <select id="template-select" class="ghost" style="width:auto">
+          <option value="" data-i18n="template"></option>
+          <option value="narrative" data-i18n="tpl-narrative"></option>
+          <option value="expository" data-i18n="tpl-expository"></option>
+          <option value="scifi" data-i18n="tpl-scifi"></option>
+          <option value="memoir" data-i18n="tpl-memoir"></option>
         </select>
         <span class="spacer"></span>
         <button id="btn-import" class="ghost small" data-i18n="import"></button>
@@ -84,7 +84,7 @@
 
     <aside class="side right" id="side-right">
       <div class="row" style="justify-content:flex-end">
-        <button id="btn-toggle-right" class="ghost" data-i18n-title="collapseRight" aria-label="collapse">☰</button>
+        <button id="btn-toggle-right" class="ghost side-toggle" data-i18n-title="collapseRight" aria-label="collapse">☰</button>
       </div>
     </aside>
   </div>

@@ -289,6 +289,7 @@
   function apply() {
     document.documentElement.setAttribute('lang', lang === 'en' ? 'en' : 'zh-CN');
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      if (el.tagName === 'SELECT') return; // 下拉框的选项由子 option 回填，textContent 会清空 option
       const key = el.getAttribute('data-i18n');
       el.textContent = t(key);
     });

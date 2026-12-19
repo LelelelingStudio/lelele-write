@@ -410,12 +410,20 @@
   function openDialog(title, children) {
     const mask = UI.el('div', { class: 'modal-mask' });
     const box = UI.el('div', { class: 'modal-box' });
-    box.appendChild(UI.el('h3', { text: title }));
+    const head = UI.el('div', { class: 'modal-head' });
+    head.appendChild(UI.el('h3', { text: title }));
+    const closeBtn = UI.el('button', { class: 'ghost icon-btn', text: '×', title: T('close') });
+    head.appendChild(closeBtn);
+    box.appendChild(head);
     children.forEach(function (c) { box.appendChild(c); });
     mask.appendChild(box);
-    mask.addEventListener('mousedown', function (e) { if (e.target === mask) mask.remove(); });
+    function close() { mask.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    closeBtn.onclick = close;
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) close(); });
+    document.addEventListener('keydown', onKey);
     document.body.appendChild(mask);
-    return { close: function () { mask.remove(); } };
+    return { close: close };
   }
 
   function refresh() {

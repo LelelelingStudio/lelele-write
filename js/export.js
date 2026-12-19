@@ -38,7 +38,7 @@
       project: 'lelele-write',
       schemaVersion: window.WDB.SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
-      book: book,
+      book: Object.assign({}, book, { chapters: chapters.length }),
       chapters: chapters,
       characters: await window.WStore.listCharacters(bookId),
       codex: await window.WStore.listCodex(bookId),

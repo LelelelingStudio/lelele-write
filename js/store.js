@@ -70,7 +70,7 @@
     c.snapshots = c.snapshots || [];
     c.snapshots.push({
       id: DB.uid(), label: label || (window.WI18N && window.WI18N.t('snapshotLabelDefault')) || '快照', starred: !!starred,
-      createdAt: Date.now(), content: c.content
+      createdAt: Date.now(), title: c.title, content: c.content
     });
     const keep = c.snapshots.filter(function (s) { return s.starred; });
     const recent = c.snapshots.filter(function (s) { return !s.starred; })
@@ -94,7 +94,7 @@
     c.snapshots = c.snapshots || [];
     c.snapshots.push({
       id: DB.uid(), label: (window.WI18N && window.WI18N.t('snapshotBeforeRestore')) || '恢复前',
-      starred: false, createdAt: Date.now(), content: c.content
+      starred: false, createdAt: Date.now(), title: c.title, content: c.content
     });
     c.content = snap.content;
     c.title = snap.title || c.title;
