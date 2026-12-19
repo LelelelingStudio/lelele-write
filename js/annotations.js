@@ -31,7 +31,7 @@
   async function addFromSelection(chapterId) {
     const editor = document.querySelector('#editor');
     const sel = captureSelection(editor);
-    if (!sel) { alert(window.WI18N.t('annotateFirst')); return null; }
+    if (!sel) { WUI.toast(window.WI18N.t('annotateFirst')); return null; }
     return new Promise(function (resolve) {
       noteDialog('', function (text) {
         window.WStore.createAnnotation(chapterId, {
@@ -74,7 +74,7 @@
       card.appendChild(WUI.el('div', { text: n.text }));
       const jump = WUI.el('button', { class: 'ghost small', text: window.WI18N.t('jumpTo') });
       jump.onclick = function () {
-        if (!editor || !locate(editor, n)) alert(window.WI18N.t('noteGone'));
+        if (!editor || !locate(editor, n)) WUI.toast(window.WI18N.t('noteGone'));
       };
       const edit = WUI.el('button', { class: 'ghost small', text: window.WI18N.t('edit') });
       edit.onclick = function () {

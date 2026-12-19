@@ -61,7 +61,9 @@
     state.book = await S.getBook(id);
     state.chapters = await S.listChapters(id);
     state.chapter = state.chapters[0] || null;
-    window.WHistory.prune(state.chapters.map(function (c) { return c.id; }));
+    const ids = state.chapters.map(function (c) { return c.id; });
+    window.WHistory.prune(ids);
+    window.WAutosave.prune(ids);
     renderBookTree();
     renderChapter();
     renderSidePanels();
@@ -178,6 +180,7 @@
     window.WHistory.clear(id);
     if (state.chapter && state.chapter.id === id) state.chapter = null;
     state.chapters = state.chapters.filter(function (x) { return x.id !== id; });
+    window.WAutosave.prune(state.chapters.map(function (c) { return c.id; }));
     await refreshBooks();
     renderBookTree();
     renderChapter();
@@ -408,7 +411,7 @@
     const dialog = window.WPanels.openDialog(T('newBook'), [form.wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
       const d = form.read();
-      if (!d.title) return;
+      if (!d.title) { toast(T('titleRequired')); return; }
       const colors = ['#4f6ef7', '#30a46c', '#f5a524', '#e5484d', '#8e4ec6', '#12a5a0'];
       let coverImage = null;
       if (d.coverFile) {
@@ -441,7 +444,7 @@
     const dialog = window.WPanels.openDialog(T('editBook'), [form.wrap, UI.el('div', { class: 'row' }, [ok, cancel])]);
     ok.onclick = async function () {
       const d = form.read();
-      if (!d.title) return;
+      if (!d.title) { toast(T('titleRequired')); return; }
       let coverImage = b.coverImage || null;
       if (d.clearCover) coverImage = null;
       else if (d.coverFile) {
@@ -484,7 +487,7 @@
   }
 
   async function openSnapshots() {
-    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
+    if (!state.chapter) { toast(window.WI18N.t('pickChapter')); return; }
     const snaps = await S.listSnapshots(state.chapter.id);
     const T = window.WI18N.t;
     const wrap = document.createElement('div');
@@ -500,12 +503,15 @@
       const view = window.WUI.el('button', { class: 'ghost small', text: T('view') });
       const restore = window.WUI.el('button', { class: 'ghost small', text: T('restore') });
       const del = window.WUI.el('button', { class: 'danger small', text: T('delete') });
-      view.onclick = function () { alert(s.content || ''); };
+      view.onclick = function () { showTextDialog(T('snapshot'), s.content || ''); };
       restore.onclick = async function () {
         if (!window.WUI.confirm(T('confirmRestore'))) return;
         await S.restoreSnapshot(state.chapter.id, s.id);
-        await flushSave();
         state.chapter = await S.getChapter(state.chapter.id);
+        // 回填编辑器并清脏，避免后续 flushSave 用旧值覆盖刚恢复的快照
+        $('#chapter-title').value = state.chapter.title;
+        $('#editor').value = state.chapter.content;
+        state.dirty = false;
         renderChapter(); renderStats();
         toast(T('restored')); dialog.close();
       };
@@ -556,6 +562,7 @@
       cs.forEach(function (c) { ids.push(c.id); });
     }
     window.WHistory.prune(ids);
+    window.WAutosave.prune(ids);
   }
 
   function applyTemplate() {
@@ -571,7 +578,7 @@
     if (!ok) { $('#template-select').value = ''; return; }
     editor.value = (editor.value ? editor.value + '\n\n' : '') + skeleton;
     editor.dispatchEvent(new Event('input'));
-    notify(T('tplInserted'));
+    toast(T('tplInserted'));
     $('#template-select').value = '';
   }
 
@@ -695,6 +702,7 @@ async function runScan() {
   }
 
   function refreshAiStatus() {
+    window.WAI.recheck();
     const online = window.WAI.isConnected();
     const status = $('#ai-status');
     if (status) status.textContent = online ? window.WI18N.t('aiOnline') : window.WI18N.t('aiOffline');
@@ -793,14 +801,14 @@ async function runScan() {
     const chars = await S.listCharacters(state.book.id);
     const seed = chars[0] || { name: window.WI18N.t('protagonist') };
     const out = await window.WAI.ask({ kind: 'expand-character', seed: seed });
-    alert(out);
+    showTextDialog(window.WI18N.t('expand'), out);
   }
 
   async function aiDialogue() {
     if (!state.book) return;
     const chars = await S.listCharacters(state.book.id);
     const out = await window.WAI.ask({ kind: 'dialogue', character: chars[0], scene: state.chapter ? state.chapter.title : '' });
-    alert(out);
+    showTextDialog(window.WI18N.t('dialogue'), out);
   }
 
   function undoChapter() {
@@ -824,7 +832,7 @@ async function runScan() {
   }
 
   async function annotateSelection() {
-    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
+    if (!state.chapter) { toast(window.WI18N.t('pickChapter')); return; }
     await window.WAnnotations.addFromSelection(state.chapter.id);
     refreshSide();
   }
@@ -847,7 +855,7 @@ async function runScan() {
     ok.onclick = async function () {
       const out = await window.WAI.ask({ kind: 'interview', ageBand: bandSel.value });
       dialog.close();
-      alert(Array.isArray(out) ? out.join('\n') : out);
+      showTextDialog(T('interviewBtn'), out);
     };
   }
 
@@ -889,6 +897,15 @@ async function runScan() {
       // 相对路径注册：GitHub Pages 子路径（lelelelingstudio.github.io/lelele-write/）与自定义域名都生效
       navigator.serviceWorker.register('sw.js', { scope: './' }).catch(function () { /* 静默降级 */ });
     }
+  }
+
+  function showTextDialog(title, text) {
+    const T = window.WI18N.t;
+    const box = window.WUI.el('div', { class: 'text-dialog' });
+    box.textContent = Array.isArray(text) ? text.join('\n') : (text || '');
+    const close = window.WUI.el('button', { class: 'ghost', text: T('close') });
+    const d = window.WPanels.openDialog(title, [box, window.WUI.el('div', { class: 'row' }, [close])]);
+    close.onclick = function () { d.close(); };
   }
 
   function toast(msg) {

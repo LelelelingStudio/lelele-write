@@ -48,5 +48,11 @@
 
   function confirm(msg) { return window.confirm(msg); }
 
-  window.WUI = { el, field, input, textarea, select, confirm };
+  // 轻提示：优先走应用内 toast，未就绪时回退原生 alert
+  function toast(msg) {
+    if (window.WApp && typeof window.WApp.notify === 'function') window.WApp.notify(msg);
+    else alert(msg);
+  }
+
+  window.WUI = { el, field, input, textarea, select, confirm, toast };
 })();

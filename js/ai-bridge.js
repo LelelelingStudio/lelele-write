@@ -10,12 +10,20 @@
   'use strict';
 
   let connected = false;
+  const AI_TIMEOUT_MS = 12000;
+
+  function detect() {
+    return !!(window.Xiaole && (typeof window.Xiaole.ask === 'function' || typeof window.Xiaole.askWith === 'function'));
+  }
 
   function init() {
-    // 小了 SDK 由 index.html 以 data-preset=write 加载；检测全局挂载
-    if (window.Xiaole && (typeof window.Xiaole.ask === 'function' || typeof window.Xiaole.askWith === 'function')) {
-      connected = true;
-    }
+    connected = detect();
+    return connected;
+  }
+
+  // SDK 晚到 / 掉线后重新探测
+  function recheck() {
+    connected = detect();
     return connected;
   }
 
@@ -64,12 +72,20 @@
     return base[ageBand] || base.childhood;
   }
 
+  function callRemote(payload) {
+    const remote = window.Xiaole.ask(Object.assign({ preset: 'write' }, payload));
+    const timeout = new Promise(function (_, rej) {
+      setTimeout(function () { rej(new Error('ai timeout')); }, AI_TIMEOUT_MS);
+    });
+    return Promise.race([Promise.resolve(remote), timeout]);
+  }
+
   async function ask(payload) {
     if (connected) {
       try {
-        return await window.Xiaole.ask(Object.assign({ preset: 'write' }, payload));
+        return await callRemote(payload);
       } catch (e) {
-        connected = false; // 降级到本地
+        connected = false; // 超时 / 异常：降级到本地
       }
     }
     // 本地兜底路由
@@ -79,5 +95,5 @@
     return window.WI18N.t('aiPending');
   }
 
-  window.WAI = { init, ask, setContext, isConnected: function () { return connected; } };
+  window.WAI = { init, ask, setContext, recheck, isConnected: function () { return connected; } };
 })();

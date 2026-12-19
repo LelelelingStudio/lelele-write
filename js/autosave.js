@@ -103,6 +103,17 @@
     localStorage.removeItem(LS_KEY);
   }
 
+  // 清理已删章节残留的草稿（按现存章节 id 集合保留）
+  function prune(validIds) {
+    const ok = new Set(validIds);
+    try {
+      const drafts = readLS();
+      Object.keys(drafts).forEach(function (id) { if (!ok.has(id)) delete drafts[id]; });
+      localStorage.setItem(LS_KEY, JSON.stringify(drafts));
+    } catch (e) { /* 静默降级 */ }
+    if (state.chapterId && !ok.has(state.chapterId)) { state = { chapterId: null, title: '', content: '', dirty: false }; }
+  }
+
   /* 页面隐藏/退出时尽快落一层；返回 Promise 便于关页前 await 关键 IDB 写入 */
   async function flushAll() {
     flushCookie();
@@ -114,7 +125,7 @@
   function savedAt() { return lastSavedAt; }
 
   window.WAutosave = {
-    set, recover, clear, flushAll, hasUnsaved, savedAt,
+    set, recover, clear, prune, flushAll, hasUnsaved, savedAt,
     state: function () { return state; }
   };
 })();

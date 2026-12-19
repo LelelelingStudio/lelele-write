@@ -122,7 +122,7 @@
         else await S.createCharacter(state.book.id, data);
         dialog.close(); refresh();
       } catch (e) {
-        alert((T('saveFailed') || '保存失败：') + (e.message || e));
+        UI.toast((T('saveFailed') || '保存失败：') + (e.message || e));
       }
     };
     cancel.onclick = function () { dialog.close(); };
@@ -185,6 +185,7 @@
     mount.innerHTML = '';
     const rows = await S.listTimeline(state.book.id);
     rows.forEach(function (r) {
+      const a = r.anchor || {};
       const card = UI.el('div', { class: 'card' });
       card.appendChild(UI.el('div', { class: 'row' }, [
         UI.el('strong', { text: (r.year || '?') + ' · ' + r.title }),
@@ -194,8 +195,13 @@
           if (UI.confirm(T('delTimeline'))) { await S.deleteTimeline(r.id); refresh(); }
         } })
       ]));
+      if (r.people && r.people.length) card.appendChild(UI.el('div', { class: 'small muted', text: T('tlPeople') + '：' + r.people.join('、') }));
       if (r.location) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelLocation') + '：' + r.location }));
-      if (r.anchor && r.anchor.feeling) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelFeeling') + '：' + r.anchor.feeling }));
+      if (a.weather) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorWeather') + '：' + a.weather }));
+      if (a.scene) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorScene') + '：' + a.scene }));
+      if (a.quote) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorQuote') + '：' + a.quote }));
+      if (a.object) card.appendChild(UI.el('div', { class: 'small muted', text: T('anchorObject') + '：' + a.object }));
+      if (a.feeling) card.appendChild(UI.el('div', { class: 'small muted', text: T('labelFeeling') + '：' + a.feeling }));
       mount.appendChild(card);
     });
     if (!rows.length) mount.appendChild(UI.el('div', { class: 'small muted', text: T('emptyTimeline') }));
@@ -316,9 +322,13 @@
   }
 
   async function pushFragment(fragment) {
-    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
+    if (!state.chapter) { UI.toast(window.WI18N.t('pickChapter')); return; }
     const c = await S.getChapter(state.chapter.id);
-    await S.updateChapter(c.id, { content: (c.content ? c.content + '\n\n' : '') + fragment.text });
+    const next = (c.content ? c.content + '\n\n' : '') + fragment.text;
+    await S.updateChapter(c.id, { content: next });
+    // 同步当前编辑器，避免正文显示与库不一致
+    const editor = document.querySelector('#editor');
+    if (editor) editor.value = next;
     window.WApp.notify(T('fragmentPushed'));
   }
 
@@ -351,7 +361,7 @@
   }
 
   async function insertImage(img) {
-    if (!state.chapter) { alert(window.WI18N.t('pickChapter')); return; }
+    if (!state.chapter) { UI.toast(window.WI18N.t('pickChapter')); return; }
     const editor = document.querySelector('#editor');
     const md = '\n![' + T('imageAlt') + '](' + img.id + ')\n';
     editor.value = editor.value + md;
@@ -374,7 +384,7 @@
           await window.WImages.addImage(state.book.id, f, 'chapter', state.chapter ? state.chapter.id : null);
         }
         refresh();
-      } catch (e) { alert(e.message); }
+      } catch (e) { UI.toast(e.message); }
       picker.value = '';
     }
     zone.onclick = function () { picker.click(); };
