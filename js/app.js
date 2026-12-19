@@ -29,8 +29,15 @@
     window.WAI.init();
     await refreshBooks();
     bindUI();
+    refreshAiStatus();
     syncTemplateLabels();
     registerSW();
+  }
+
+  function toggleSide(e) {
+    const side = e.currentTarget.closest('.side');
+    if (!side) return;
+    side.classList.toggle('collapsed');
   }
 
   async function refreshBooks() {
@@ -93,7 +100,8 @@
       label.textContent = ' ' + c.title;
       const st = document.createElement('span');
       st.className = 'small muted';
-      st.textContent = ' · ' + stLabel;
+      const cw = window.WStats.countWords(c.content);
+      st.textContent = ' · ' + stLabel + ' · ' + cw + ' ' + T('chars');
       const del = document.createElement('button');
       del.className = 'ghost small'; del.style.marginLeft = 'auto';
       del.textContent = T('delete');
@@ -273,6 +281,8 @@
     click('#btn-new-book', newBook);
     // 章节操作
     click('#btn-add-chapter', function () { addChapter(); });
+    click('#btn-toggle-left', toggleSide);
+    click('#btn-toggle-right', toggleSide);
     click('#btn-snapshot', saveSnapshot);
     click('#btn-snapshots', openSnapshots);
     // 导出
@@ -467,10 +477,11 @@
   /* ---------- 右栏：辅助面板（可编辑） ---------- */
   function renderSidePanels() {
     const right = $('#side-right');
-    if (!state.book) { right.innerHTML = '<div class="empty">' + window.WI18N.t('firstBook') + '</div>'; return; }
+    const toggleRight = '<div class="row" style="justify-content:flex-end"><button id="btn-toggle-right" class="ghost" data-i18n-title="collapseRight" aria-label="collapse">☰</button></div>';
+    if (!state.book) { right.innerHTML = toggleRight + '<div class="empty">' + window.WI18N.t('firstBook') + '</div>'; return; }
     window.WPanels.init(state.book, state.chapter);
     const T = window.WI18N.t;
-    right.innerHTML = `
+    right.innerHTML = toggleRight + `
       <div class="card">
         <div class="row"><h3 style="margin:0" data-i18n="characters"></h3><span class="hint" data-i18n-title="hintCharacters">?</span><span class="spacer"></span>
           <button class="ghost small" id="btn-add-char" data-i18n="add"></button></div>
@@ -512,7 +523,7 @@
       <div class="card">
         <h3 data-i18n="ai"></h3>
         <div class="small muted" id="ai-status">${window.WAI.isConnected() ? T('aiOnline') : T('aiOffline')}</div>
-        <div class="row">
+        <div class="row" id="ai-buttons">
           <button class="ghost small" id="btn-ai-expand" data-i18n="expand"></button>
           <button class="ghost small" id="btn-ai-dialogue" data-i18n="dialogue"></button>
           <button class="ghost small" id="btn-ai-interview" data-i18n="interview"></button>
@@ -562,8 +573,17 @@
     if (window.WI18N && window.WI18N.refresh) window.WI18N.refresh();
   }
 
+  function refreshAiStatus() {
+    const online = window.WAI.isConnected();
+    const status = $('#ai-status');
+    if (status) status.textContent = online ? window.WI18N.t('aiOnline') : window.WI18N.t('aiOffline');
+    const btns = $('#ai-buttons');
+    if (btns) btns.querySelectorAll('button').forEach(function (b) { b.disabled = !online; b.classList.toggle('disabled', !online); });
+  }
+
   async function refreshSide() {
     if (!state.book) return;
+    refreshAiStatus();
     const chars = await S.listCharacters(state.book.id);
     window.WAI.setContext(state.book, state.chapter, chars);
     await window.WPanels.renderCharacters($('#char-list'));

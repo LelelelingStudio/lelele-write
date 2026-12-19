@@ -26,6 +26,7 @@
   gap: 12px;
 }
 .side.right { border-right: none; border-left: 1px solid var(--line); }
+button:disabled, button.disabled { opacity: .45; cursor: not-allowed; }
 .editor-pane {
   overflow-y: auto;
   padding: 32px 40px;
@@ -107,9 +108,16 @@
   font-size: 13px;
 }
 
+/* 侧栏折叠态 */
+.side.collapsed { display: none; }
+.app:has(#side-left.collapsed) { grid-template-columns: 0 minmax(0, 1fr) 330px; }
+.app:has(#side-right.collapsed) { grid-template-columns: 290px minmax(0, 1fr) 0; }
+.app:has(#side-left.collapsed):has(#side-right.collapsed) { grid-template-columns: minmax(0, 1fr); }
+
 /* 响应式：窄屏折叠为上下 */
 @media (max-width: 980px) {
   .app { grid-template-columns: 1fr; grid-template-rows: 52px auto 1fr auto; }
+  .app:has(#side-left.collapsed), .app:has(#side-right.collapsed) { grid-template-columns: 1fr; }
   .side, .side.right { border: none; border-bottom: 1px solid var(--line); max-height: 38vh; }
 }
 
