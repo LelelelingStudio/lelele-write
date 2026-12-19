@@ -155,7 +155,7 @@
   async function deleteBook(id) {
     const b = state.books.find(function (x) { return x.id === id; });
     if (!b) return;
-    if (!window.WUI.confirm(window.WI18N.t('delBook').replace('{n}', b.title || '?'))) return;
+    if (!await window.WPanels.confirmDialog(window.WI18N.t('delBook').replace('{n}', b.title || '?'), { danger: true })) return;
     await S.deleteBook(id);
     if (state.book && state.book.id === id) { state.book = null; state.chapter = null; state.chapters = []; }
     await refreshBooks();
@@ -175,7 +175,7 @@
   async function deleteChapter(id) {
     const c = state.chapters.find(function (x) { return x.id === id; });
     if (!c) return;
-    if (!window.WUI.confirm(window.WI18N.t('delChapter').replace('{n}', c.title || '?'))) return;
+    if (!await window.WPanels.confirmDialog(window.WI18N.t('delChapter').replace('{n}', c.title || '?'), { danger: true })) return;
     await S.deleteChapter(id);
     window.WHistory.clear(id);
     if (state.chapter && state.chapter.id === id) state.chapter = null;
@@ -509,7 +509,7 @@
       const del = window.WUI.el('button', { class: 'danger small', text: T('delete') });
       view.onclick = function () { showTextDialog(T('snapshot'), s.content || ''); };
       restore.onclick = async function () {
-        if (!window.WUI.confirm(T('confirmRestore'))) return;
+        if (!await window.WPanels.confirmDialog(T('confirmRestore'))) return;
         await S.restoreSnapshot(state.chapter.id, s.id);
         state.chapter = await S.getChapter(state.chapter.id);
         // 回填编辑器并清脏，避免后续 flushSave 用旧值覆盖刚恢复的快照
@@ -520,7 +520,7 @@
         toast(T('restored')); dialog.close();
       };
       del.onclick = async function () {
-        if (!window.WUI.confirm(T('confirmDeleteSnapshot'))) return;
+        if (!await window.WPanels.confirmDialog(T('confirmDeleteSnapshot'), { danger: true })) return;
         await S.deleteSnapshot(state.chapter.id, s.id);
         dialog.close(); openSnapshots();
       };
@@ -571,7 +571,7 @@
     window.WAutosave.prune(ids);
   }
 
-  function applyTemplate() {
+  async function applyTemplate() {
     const kind = $('#template-select').value;
     if (!kind || !state.chapter) return;
     const skeleton = window.WTemplates.applyTemplate(kind);
@@ -579,7 +579,7 @@
     const editor = $('#editor');
     const hasText = (editor.value || '').trim().length > 0;
     // 模板插入到当前章末尾，不覆盖已有内容；先预览确认
-    const ok = window.WUI.confirm(T('tplConfirm').replace('{n}', kind ? T('tpl-' + kind) : '') +
+    const ok = await window.WPanels.confirmDialog(T('tplConfirm').replace('{n}', kind ? T('tpl-' + kind) : '') +
       (hasText ? '\n' + T('tplAppend') : ''));
     if (!ok) { $('#template-select').value = ''; return; }
     editor.value = (editor.value ? editor.value + '\n\n' : '') + skeleton;

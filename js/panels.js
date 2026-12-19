@@ -175,7 +175,7 @@
   }
 
   async function delCharacter(c) {
-    if (!UI.confirm(T('delChar').replace('{n}', c.name || '?'))) return;
+    if (!await confirmDialog(T('delChar').replace('{n}', c.name || '?'), { danger: true })) return;
     await S.deleteCharacter(c.id); refresh();
   }
 
@@ -196,7 +196,7 @@
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editCodex(r).catch(function (e) { UI.toast((T('saveFailed') || '保存失败：') + (e.message || e)); }); } }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
-          if (UI.confirm(T('delCodex').replace('{n}', r.name))) { await S.deleteCodex(r.id); refresh(); }
+          if (await confirmDialog(T('delCodex').replace('{n}', r.name), { danger: true })) { await S.deleteCodex(r.id); refresh(); }
         } })
       ]));
       const links = r.links || [];
@@ -293,7 +293,7 @@
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editTimeline(r); } }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
-          if (UI.confirm(T('delTimeline'))) { await S.deleteTimeline(r.id); refresh(); }
+          if (await confirmDialog(T('delTimeline'), { danger: true })) { await S.deleteTimeline(r.id); refresh(); }
         } })
       ]));
       if (r.people && r.people.length) card.appendChild(UI.el('div', { class: 'small muted', text: T('tlPeople') + '：' + r.people.join('、') }));
@@ -355,7 +355,7 @@
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'ghost small', text: T('edit'), onclick: function () { editForeshadow(r); } }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
-          if (UI.confirm(T('delForeshadow'))) { await S.deleteForeshadow(r.id); refresh(); }
+          if (await confirmDialog(T('delForeshadow'), { danger: true })) { await S.deleteForeshadow(r.id); refresh(); }
         } })
       ]));
       if (r.plantedChapter) card.appendChild(UI.el('div', { class: 'small muted', text: T('fsPlanted') + '：' + chTitle(r.plantedChapter) }));
@@ -419,7 +419,7 @@
         UI.el('button', { class: 'ghost small', text: T('pushToChapter'), onclick: function () { pushFragment(r); } }),
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
-          if (UI.confirm(T('delFragment'))) { await S.deleteFragment(r.id); refresh(); }
+          if (await confirmDialog(T('delFragment'), { danger: true })) { await S.deleteFragment(r.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
@@ -458,7 +458,7 @@
         UI.el('button', { class: 'ghost small', text: T('insertToChapter'), onclick: function () { insertImage(img); } }),
         UI.el('span', { class: 'spacer' }),
         UI.el('button', { class: 'danger small', text: T('delete'), onclick: async function () {
-          if (UI.confirm(T('delImage'))) { await S.deleteImage(img.id); refresh(); }
+          if (await confirmDialog(T('delImage'), { danger: true })) { await S.deleteImage(img.id); refresh(); }
         } })
       ]));
       mount.appendChild(card);
@@ -506,7 +506,7 @@
   }
 
   /* ---------- 弹窗 ---------- */
-  function openDialog(title, children) {
+  function openDialog(title, children, onClose) {
     const mask = UI.el('div', { class: 'modal-mask' });
     const box = UI.el('div', { class: 'modal-box' });
     const head = UI.el('div', { class: 'modal-head' });
@@ -516,13 +516,30 @@
     box.appendChild(head);
     children.forEach(function (c) { box.appendChild(c); });
     mask.appendChild(box);
-    function close() { mask.remove(); document.removeEventListener('keydown', onKey); }
+    function close() { mask.remove(); document.removeEventListener('keydown', onKey); if (onClose) onClose(); }
     function onKey(e) { if (e.key === 'Escape') close(); }
     closeBtn.onclick = close;
     mask.addEventListener('mousedown', function (e) { if (e.target === mask) close(); });
     document.addEventListener('keydown', onKey);
     document.body.appendChild(mask);
     return { close: close };
+  }
+
+  /* 应用内确认框：返回 Promise<boolean>，替代原生 confirm（避免 WebView 拦截） */
+  function confirmDialog(msg, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      let done = false;
+      const finish = function (ok) { if (done) return; done = true; resolve(ok); };
+      const ok = UI.el('button', { class: opts.danger ? 'danger' : 'primary', text: opts.okText || T('confirm') });
+      const cancel = UI.el('button', { class: 'ghost', text: T('cancel') });
+      const d = openDialog(opts.title || T('confirm'), [
+        UI.el('div', { class: 'text-dialog', text: msg }),
+        UI.el('div', { class: 'row', style: 'justify-content:flex-end' }, [cancel, ok])
+      ], function () { finish(false); });
+      ok.onclick = function () { d.close(); finish(true); };
+      cancel.onclick = function () { d.close(); finish(false); };
+    });
   }
 
   function refresh() {
@@ -532,6 +549,6 @@
   window.WPanels = {
     init, renderCharacters, renderCodex, renderTimeline, renderForeshadows,
     renderFragments, renderImages, addImagePicker, editCharacter, editCodex,
-    editTimeline, editForeshadow, openDialog, state
+    editTimeline, editForeshadow, openDialog, confirmDialog, state
   };
 })();
